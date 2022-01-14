@@ -1,9 +1,5 @@
 <template>
-    <v-container>
-        <v-row dense align="center" justify="center" style="height:20%;">
-            <h1>Examples</h1>
-        </v-row>
-    </v-container>
+  <router-view class="view three" name="c"></router-view>
 </template>
 
 <script>
