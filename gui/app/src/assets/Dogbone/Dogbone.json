@@ -1,5 +1,6 @@
 {
   "model": {
+    "modelNameSelected": "Dogbone",
     "ownModel": false,
     "translated": false,
     "length": 0.13,
@@ -351,6 +352,7 @@
       "Displacement": true,
       "Force": true,
       "Damage": true,
+      "Velocity": true,
       "Partial_Stress": true,
       "External_Force": true,
       "External_Displacement": true,
