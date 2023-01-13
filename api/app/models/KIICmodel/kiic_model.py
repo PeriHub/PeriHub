@@ -30,7 +30,7 @@ class KIICmodel:
         name="BC_1",
         NodeSets=None,
         boundarytype="Prescribed Displacement",
-        blockId=3,
+        blockId=2,
         coordinate="x",
         value="1*t",
     )
@@ -39,9 +39,18 @@ class KIICmodel:
         name="BC_2",
         NodeSets=None,
         boundarytype="Prescribed Displacement",
-        blockId=4,
+        blockId=3,
         coordinate="x",
         value="-1*t",
+    )
+    bc2 = BoundaryCondition(
+        conditionsId=3,
+        name="BC_3",
+        NodeSets=None,
+        boundarytype="Prescribed Displacement",
+        blockId=4,
+        coordinate="x",
+        value="0",
     )
     
     bf1 = BondFilters(
@@ -264,6 +273,11 @@ class KIICmodel:
                 y_value < self.yend/2,
             ),
             3,
+            k,
+        )
+        k = np.where(
+             x_value >= self.xend - (4 * self.dx_value[0]),
+            4,
             k,
         )
         return k
