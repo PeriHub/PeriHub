@@ -22,6 +22,8 @@ model in the browser, PeriHub generates the mesh and input deck, and the simulat
   logs while they run.
 - **Analyse results** in a 3D viewer, as plots, and with crack analysis.
 - **Work in teams:** user accounts, projects, and shared models and materials.
+- **Login with your organisation** via OAuth2/OIDC (Keycloak, Entra ID, …), configurable with a few environment
+  variables (`OAUTH_DISCOVERY_URL`, `OAUTH_CLIENT_ID`, …). See [`.env.example`](.env.example).
 - **Automate** through the REST API. The interactive API docs are at `/docs` on the backend.
 
 ## Quick start
