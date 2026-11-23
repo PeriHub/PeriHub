@@ -10,11 +10,12 @@
     getLicenseStatus,
     getMyUsage,
     getVersion,
-    listAllRuns
+    listPerihubRuns
   } from '$lib/client';
   import type { LicenseStatus, MeResponse, UsageSummary, VersionData } from '$lib/client';
   import Button from '$lib/components/ui/Button.svelte';
   import ApiKeysSection from './ApiKeysSection.svelte';
+  import ClusterSection from './ClusterSection.svelte';
   import AccountSection from './AccountSection.svelte';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -40,7 +41,7 @@
       getMyUsage(),
       getLicenseStatus(),
       getVersion(),
-      authStore.authenticated ? listAllRuns() : Promise.reject()
+      authStore.authenticated ? listPerihubRuns() : Promise.reject()
     ]);
     profile = me.status === 'fulfilled' ? me.value : null;
     usage = myUsage.status === 'fulfilled' ? myUsage.value : null;
@@ -205,6 +206,9 @@
 
       {#if authStore.authenticated && !authStore.isGuest}
         <ApiKeysSection />
+        {#if publicConfig.clusterSolver}
+          <ClusterSection />
+        {/if}
       {/if}
 
       {#if profile && profile.auth_provider !== 'guest'}

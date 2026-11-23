@@ -185,7 +185,7 @@ JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 
 
 class RunSubmitted(BaseModel):
-    """A submitted run: poll GET /jobs/{run_id} (`get_run`) until its status is final."""
+    """A submitted run: poll GET /jobs/{run_id} (`get_perihub_run`) until its status is final."""
 
     run_id: str
     status: JobStatus
@@ -201,7 +201,8 @@ class RunDeleted(BaseModel):
 
 
 class GenerateResult(BaseModel):
-    """What generate_model wrote into the model folder; the folder can now be submitted with run_model."""
+    """What generate_perihub_model wrote into the model folder; the folder can now be submitted with
+    run_perihub_simulation."""
 
     model_name: str
     model_folder_name: str
@@ -233,9 +234,24 @@ class ColumnSummary(BaseModel):
     max: float
 
 
+class ModelInfo(BaseModel):
+    """One entry of the model list (support/model/loader.py metadata)."""
+
+    name: str = Field(description="The model's name: pass it as `model_name` to the other calls")
+    file: str = Field(description="Same as `name` (kept for the frontend)")
+    title: str
+    description: str
+    author: str
+    version: str
+    requirements: str
+    format: str = Field(description='Generator format: "yaml", "python" or "gcode"')
+    own: bool = Field(description="An own (uploaded) model rather than a built-in one")
+    error: Optional[str] = Field(None, description="Why the model can't be loaded (own models only)")
+
+
 class RunSummary(BaseModel):
     """Compact digest of a run's results, small enough to reason about. Heavy data stays behind get_results
-    (Exodus download), get_plot (full CSV series) and run_analysis (PNG)."""
+    (Exodus download), get_plot (full CSV series) and render_perihub_analysis (PNG)."""
 
     run_id: str
     status: JobStatus
@@ -243,7 +259,12 @@ class RunSummary(BaseModel):
     csv: dict[str, dict[str, ColumnSummary]] = Field(
         description="CSV outputs by name: final/min/max of every numeric column over all steps"
     )
-    analyses: list[str] = Field(description="ids of the model's @analysis functions, usable with run_analysis")
+    analyses: list[str] = Field(
+        description="ids of the model's @analysis functions, usable with render_perihub_analysis"
+    )
+    files: list[str] = Field(
+        description="Result file names (Exodus `.e`, `.csv`, ...), downloadable with get_perihub_result_file"
+    )
 
 
 class RunStatus(BaseModel):
@@ -255,6 +276,7 @@ class RunStatus(BaseModel):
     `status`: queued/running are active; done, failed and cancelled are final."""
 
     id: str
+    run_id: str = Field(description="Same as `id`; the name run_perihub_simulation returns it under")
     model_name: str
     model_folder_name: str
     status: JobStatus
@@ -430,7 +452,7 @@ class Solver(Strict):
 
 class Job(Strict):
     verbose: bool
-    tasks: Optional[int] = 1
+    tasks: Optional[int] = Field(1, ge=1)  # MPI ranks (PeriLab num_procs)
 
 
 # Frontend imports the same file as its initial model

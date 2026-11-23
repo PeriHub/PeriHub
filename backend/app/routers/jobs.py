@@ -1,9 +1,9 @@
 import json
 import os
 import shutil
-from typing import Iterator, List, Optional
+from typing import Iterator, List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -40,9 +40,18 @@ from ..support.guest import GUEST_DENIED, user_folder
 from ..support.job_concurrency import count_active_local_jobs
 from ..support.job_queue import cancel_running, enforce_user_quota, perilab_job_ids, submit_job, sync_status
 from ..support.perilab_api_client import PeriLabJob
-from ..support.solver_backend import get_solver_backend
+from ..support.solver_backend import (
+    default_solver,
+    drop_result_cache,
+    drop_run_results,
+    external_available,
+    get_solver_backend,
+)
 
 router = APIRouter(tags=["Jobs Methods"])
+
+# Tells LAS these return right away; it guesses "async" from names containing run/job/status.
+SYNC = {"x-las-async": False}
 
 
 def _run_status_dict(
@@ -83,13 +92,12 @@ def _run_status_dict(
         result["results"] = entry.status == JOB_DONE
         return result
 
-    client = get_solver_backend().client()
     # Result files only mean something once the job has actually started -
     # skip the API call while it's still sitting in the queue.
     if entry.status != JOB_QUEUED:
         for job_id in job_ids:
             try:
-                for filename in client.list_files(job_id):
+                for filename in get_solver_backend(entry.solver, entry.user_id).client().list_files(job_id):
                     if filename.endswith(".e"):
                         result["results"] = True
                     if filename.endswith(".csv"):
@@ -103,7 +111,7 @@ def _run_status_dict(
 def _output_missing(entry: JobQueueEntry) -> bool:
     """A finished run whose PeriLab output folder is gone (deleted, or cleaned up by PeriLab). Only knowable for
     the local solver, whose folders are on this disk; running/queued jobs may not have created theirs yet."""
-    if entry.status != JOB_DONE or not get_solver_backend().shares_local_filesystem:
+    if entry.status != JOB_DONE or entry.solver != "local":
         return False
     root = FileHandler.get_local_simulation_path()
     return not any(os.path.isdir(os.path.join(root, job_id)) for job_id in perilab_job_ids(entry))
@@ -116,6 +124,7 @@ def _to_run_status(entry: JobQueueEntry, job: Optional[PeriLabJob] = None, check
         run["results"] = run["csvResults"] = False
     return RunStatus(
         id=entry.id,
+        run_id=entry.id,
         model_name=entry.model_name,
         model_folder_name=entry.model_folder_name,
         status=entry.status,
@@ -219,24 +228,55 @@ def _folder_summary(db: Session, request: Request, model_name: str, model_folder
     return result
 
 
-@router.post("/jobs", operation_id="run_model", response_model=RunSubmitted)
+@router.post(
+    "/jobs",
+    operation_id="run_perihub_simulation",
+    response_model=RunSubmitted,
+    # LAS (workflow tool) vendor extensions: a long-running job, polled via get_perihub_run, result via
+    # get_perihub_run_summary.
+    openapi_extra={
+        "x-las-async": True,
+        "x-las-job-id-field": "run_id",
+        "x-las-status-path": "/jobs/{jobId}",
+        "x-las-result-path": "/results/summary?run_id={jobId}",
+        "x-las-poll-interval-ms": 15000,
+    },
+)
 async def run_model(
-    model_data: ModelData,
+    model_data: Optional[ModelData] = Body(
+        None, description="Override of the ModelData generate_perihub_model saved in the folder"
+    ),
     model_name: str = "Dogbone",
     model_folder_name: str = "Default",
     verbose: bool = False,
     job_ids: Optional[str] = "-1",
+    solver: Optional[Literal["local", "external", "cluster"]] = Query(
+        None,
+        description="PeriLab server to run on; default: the instance's default (see GET /config/public). "
+        "'cluster' submits to the caller's own Slurm cluster profile (enterprise, see save_cluster_profile)",
+    ),
     request: Request = "",
     db: Session = Depends(get_db),
 ):
-    """Submit a generated model folder to the PeriLab API as a new run and return its `run_id`. Requires a
-    database-backed account; 429 when the caller's quota or the instance's job slots are used up, 503 when PeriLab is
-    offline, 404 when this folder already has an active run. Poll GET /jobs/{run_id} (get_run) with the returned
-    run_id."""
+    """Submit a generated model folder to the PeriLab API as a new run and return its `run_id`. The body is optional:
+    without it the ModelData generate_perihub_model saved in `model_name`/`model_folder_name` is used (404 if the
+    folder was never generated); a body overrides it (only its `job` settings, e.g. `job.tasks` MPI processes, apply
+    here - the input deck is always the one generate wrote). Requires a database-backed account; 429 when the
+    caller's quota or the instance's job slots are used up, 503 when PeriLab is offline, 404 when this folder already
+    has an active run. Poll GET /jobs/{run_id} (get_perihub_run) with the returned run_id."""
     # user_folder() already 401s without a login, and the `db` dependency above
     # 500s without a DATABASE_URL - so by this point the caller is always a
     # logged-in, database-backed account and db_user below is never None.
     username = user_folder(request)
+
+    if model_data is None:
+        saved = _saved_model(username, model_name, model_folder_name)
+        if saved is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"{model_name}/{model_folder_name} has no generated model - call generate_perihub_model first.",
+            )
+        model_data = ModelData.model_validate(saved)
 
     # Fair-share queueing requires knowing which DB user is submitting.
     identity = resolve_user(request, db)
@@ -245,6 +285,13 @@ async def run_model(
         # Guests may only run a single job (no job_ids batches fanning out PeriLab jobs).
         if job_ids != "-1":
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=GUEST_DENIED)
+    solver = solver or ("local" if db_user.role == "guest" else default_solver())
+    if solver != "local" and db_user.role == "guest":
+        # Customer hardware or a personal cluster account - not for anonymous guests.
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=GUEST_DENIED)
+    if solver == "external":
+        if not external_available():
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No external PeriLab is configured.")
     try:
         enforce_user_quota(db, db_user)
     except ValueError as exc:
@@ -254,9 +301,10 @@ async def run_model(
     # Instance-wide back-pressure: jobs run through the PeriLab API, so cap
     # how many can be in flight at once instead of silently piling them
     # all on.
+    # External runs use the customer's hardware, not the bundled container's slots.
     active = count_active_local_jobs(db)
     max_concurrent_local_jobs = instance_setting(db, "max_concurrent_local_jobs")
-    if active >= max_concurrent_local_jobs:
+    if solver == "local" and active >= max_concurrent_local_jobs:
         log.warning("Rejecting %s: %d/%d jobs already active", model_name, active, max_concurrent_local_jobs)
         audit_log.record(username, "run_model", model_name, request, result="rejected_capacity")
         raise HTTPException(
@@ -288,11 +336,19 @@ async def run_model(
 
     # Fail fast while the PeriLab API is down, before submit_job records a
     # FAILED run for what is only an outage.
-    if not get_solver_backend().client().health():
+    client = get_solver_backend(solver, db_user.id).client()
+    if not client.health():
         audit_log.record(username, "run_model", model_name, request, result="rejected_perilab_offline")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="The PeriLab API is not online. Please try again later.",
+        )
+    num_procs = 1 if db_user.role == "guest" else (model_data.job.tasks or 1)
+    # Refuse up front rather than record a run that PeriLab can only fail.
+    if num_procs > 1 and not client.mpi_available():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"The {solver} PeriLab server has no MPI - run with 1 process.",
         )
 
     # No queue: submit straight to the PeriLab API. If this fails (API
@@ -308,8 +364,9 @@ async def run_model(
             remotepath,
             project_id=None,
             solver_args=args,
-            num_procs=1 if db_user.role == "guest" else model_data.job.tasks,
+            num_procs=num_procs,
             job_ids=job_ids,
+            solver=solver,
         )
     except Exception:
         audit_log.record(username, "run_model", model_name, request, result="rejected_submit_failed")
@@ -397,7 +454,7 @@ def _saved_model(username: str, model_name: str, model_folder_name: str) -> Opti
 
 
 # Declared before GET /{run_id} so "runs" isn't captured as a run id.
-@router.get("/jobs/runs", operation_id="list_all_runs", response_model=List[RunStatus])
+@router.get("/jobs/runs", operation_id="list_perihub_runs", response_model=List[RunStatus], openapi_extra=SYNC)
 def list_all_runs(request: Request, db: Session = Depends(get_db)):
     """Every run the logged-in user has submitted, across all models,
     ordered by model_name, model_folder_name and newest first. Each carries
@@ -474,7 +531,7 @@ def stream_run_log(
 
     # First job only for a batch submission, same as GET /{run_id}/log.
     try:
-        chunks = get_solver_backend().client().stream_log(job_ids[0])
+        chunks = get_solver_backend(entry.solver, entry.user_id).client().stream_log(job_ids[0])
     except HTTPException as e:
         # 503 = PeriLab API offline; keep it distinct from "no log yet" so the
         # frontend doesn't wait for a start that can't happen.
@@ -498,19 +555,20 @@ def stream_run_log(
     )
 
 
-@router.get("/jobs/{run_id}", operation_id="get_run", response_model=RunStatus)
+@router.get("/jobs/{run_id}", operation_id="get_perihub_run", response_model=RunStatus, openapi_extra=SYNC)
 def get_run(run_id: str, request: Request, db: Session = Depends(get_db)) -> RunStatus:
-    """Live status of one run (synced with PeriLab first). Poll this with the `run_id` from `run_model` until
-    `status` is final: `queued`/`running` are active; `done`, `failed` and `cancelled` are final. `results` is
-    true once Exodus output exists (then call `get_run_summary`); on `failed`, `error` holds the reason and
-    `get_run_log` the solver output."""
+    """Live status of one run (synced with PeriLab first). Poll this with the `run_id` from `run_perihub_simulation`
+    until `status` is final: `queued`/`running` are active; `done`, `failed` and `cancelled` are final. `results` is
+    true once Exodus output exists (then call `get_perihub_run_summary`); on `failed`, `error` holds the reason and
+    `get_perihub_run_log` the solver output."""
     entry = _viewable_entry(db, request, run_id)
     return _to_run_status(entry, sync_status(db, entry))
 
 
 @router.get(
     "/jobs/{run_id}/log",
-    operation_id="get_run_log",
+    operation_id="get_perihub_run_log",
+    openapi_extra=SYNC,
     response_class=PlainTextResponse,
     responses={200: {"content": {"text/plain": {}}, "description": "The end of the run's log"}},
 )
@@ -533,7 +591,7 @@ def get_run_log(
         )
     # First job only for a batch submission, same as the log stream.
     try:
-        text = get_solver_backend().client().get_log(job_ids[0], tail)
+        text = get_solver_backend(entry.solver, entry.user_id).client().get_log(job_ids[0], tail)
     except HTTPException as e:
         if e.status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
             raise
@@ -561,8 +619,8 @@ def get_run_input(run_id: str, request: Request, db: Session = Depends(get_db)) 
             detail="No PeriLab job ID associated with this run yet. The job may still be queued.",
         )
     # First job only for a batch submission, same as the log; a batch variant's deck is "<model>_<id>.yaml".
-    client = get_solver_backend().client()
     try:
+        client = get_solver_backend(entry.solver, entry.user_id).client()
         decks = [f for f in client.list_files(job_ids[0]) if f.endswith(".yaml")]
         if not decks:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="The run has no input deck")
@@ -638,17 +696,19 @@ def delete_model_runs(
 
 
 def _delete_perilab_jobs(entry: JobQueueEntry) -> None:
-    client = get_solver_backend().client()
+    drop_run_results(entry.id)
     for job_id in perilab_job_ids(entry):
+        drop_result_cache(job_id)
         try:
-            client.delete_job(job_id)
+            # Inside the try: a cluster run whose profile is gone must still be deletable here.
+            get_solver_backend(entry.solver, entry.user_id).client().delete_job(job_id)
         except HTTPException as e:
             # Already gone on the PeriLab side (or the API is down) - don't
             # leave an undeletable entry behind because of it.
             log.warning("Could not delete PeriLab job %s of run %s: %s", job_id, entry.id, e.detail)
 
 
-@router.put("/jobs/{run_id}/cancel", operation_id="cancel_run", response_model=RunCancelled)
+@router.put("/jobs/{run_id}/cancel", operation_id="cancel_perihub_run", response_model=RunCancelled, openapi_extra=SYNC)
 def cancel_run(run_id: str, request: Request, db: Session = Depends(get_db)):
     """Cancels a queued or running run by its id (a model folder can have several runs, so cancelling
     names the run, not the folder). 409 if the run is no longer active."""

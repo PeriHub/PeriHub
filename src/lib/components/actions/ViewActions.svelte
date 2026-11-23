@@ -10,12 +10,13 @@
   import { notify } from '$lib/utils/notify';
   import { downloadFile } from '$lib/utils/download';
   import { api } from '$lib/api/client';
+  import { publicConfig } from '$lib/config';
   import { missingBySection } from '$lib/perilab/missing';
   import {
     getCurrentEnergy,
-    runModel as runModelApi,
-    cancelRun as cancelRunApi,
-    getAnalyses,
+    runPerihubSimulation as runModelApi,
+    cancelPerihubRun as cancelRunApi,
+    listPerihubModelAnalyses,
     type AnalysisInfo,
     type Valve
   } from '$lib/client';
@@ -65,6 +66,12 @@
     ];
   });
 
+  // Run-on-server choice, only when an external PeriLab or cluster jobs are available (guests always run locally).
+  const showSolver = $derived(
+    (publicConfig.externalSolver || publicConfig.clusterSolver) && !authStore.isGuest
+  );
+  let solver = $state<'local' | 'external' | 'cluster'>(publicConfig.defaultSolver);
+
   let submitLoading = $state(false);
   let resultsLoading = $state(false);
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -94,6 +101,14 @@
   }
 
   async function _runModel(jobIds: string | null = null) {
+    // Deviations: the default deck ("-1") plus one deck per sample ("<model>_<n>.yaml"), as one batch run.
+    const deviations = modelData.deviations;
+    if (jobIds === null && deviations?.enabled && deviations.sampleSize) {
+      jobIds = [
+        '-1',
+        ...Array.from({ length: deviations.sampleSize }, (_, i) => String(i + 1))
+      ].join(',');
+    }
     const missing = Object.values(missingBySection(modelData)).flat();
     if (missing.length) {
       notify.warning(
@@ -110,6 +125,7 @@
         modelFolderName: modelData.model.modelFolderName,
         verbose: modelData.job.verbose,
         jobIds,
+        solver: showSolver ? solver : undefined,
         requestBody: modelData
       });
       lastSubmittedRunId = (response as { run_id: string }).run_id;
@@ -216,7 +232,7 @@
 
   $effect(() => {
     const modelName = modelStore.selectedModel.file;
-    getAnalyses({ modelName })
+    listPerihubModelAnalyses({ modelName })
       .then((list) => {
         if (modelStore.selectedModel.file === modelName) analyses = list;
       })
@@ -348,6 +364,34 @@
       <Play class="h-4 w-4" />
       Run simulation
     </Button>
+    {#if showSolver}
+      <Select
+        class="h-8 w-auto text-xs"
+        bind:value={solver}
+        aria-label="PeriLab server"
+        title="Where the job runs"
+      >
+        <option value="local">Local PeriLab</option>
+        {#if publicConfig.externalSolver}
+          <option value="external">External PeriLab</option>
+        {/if}
+        {#if publicConfig.clusterSolver}
+          <option value="cluster">Cluster (Slurm)</option>
+        {/if}
+      </Select>
+    {/if}
+    {#if !authStore.isGuest}
+      <label class="text-muted-foreground flex items-center gap-1 text-xs" title="MPI processes">
+        Processes
+        <Input
+          class="h-8 w-16 text-xs"
+          type="number"
+          min="1"
+          step="1"
+          bind:value={modelData.job.tasks}
+        />
+      </label>
+    {/if}
   {:else}
     <Button variant="outline" size="sm" onclick={cancelJob} disabled={submitLoading}>
       <X class="h-4 w-4" />

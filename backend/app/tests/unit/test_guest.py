@@ -150,8 +150,8 @@ def _generate(client, headers, params):
 def isolated(monkeypatch, tmp_path):
     """Keep generate/run tests away from the real simulations folder and PeriLab API."""
     monkeypatch.setattr(FileHandler, "get_local_simulation_path", staticmethod(lambda: str(tmp_path)))
-    monkeypatch.setattr(job_queue, "get_solver_backend", lambda: _FakeBackend())
-    monkeypatch.setattr(jobs, "get_solver_backend", lambda: _FakeBackend())
+    monkeypatch.setattr(job_queue, "get_solver_backend", lambda *_: _FakeBackend())
+    monkeypatch.setattr(jobs, "get_solver_backend", lambda *_: _FakeBackend())
 
 
 def _guest_headers(guest):
@@ -185,6 +185,27 @@ def test_guest_run_rejects_batches(client, isolated):
     assert r.status_code == 403, r.text
 
 
+def test_guest_run_rejects_external_solver(client, isolated):
+    set_instance_setting("external_perilab_url", "https://perilab.example.com")
+    r = client.post(
+        "/jobs?model_name=Dogbone&model_folder_name=Default&solver=external",
+        json=_dogbone(),
+        headers=_guest_headers(_guest(client)),
+    )
+    assert r.status_code == 403, r.text
+
+
+def test_run_rejects_multiple_procs_without_mpi(client, isolated):
+    params = _dogbone()
+    params["job"]["tasks"] = 2
+    r = client.post(
+        "/jobs?model_name=Dogbone&model_folder_name=Default",
+        json=params,
+        headers=_auth(_signup(client, "a@x.de")),
+    )
+    assert r.status_code == 400 and "no MPI" in r.json()["detail"], r.text
+
+
 def test_signup_rejects_reserved_guest_names(client):
     r = client.post("/auth/signup", json={"email": "a@x.de", "password": "password123", "display_name": "guest-1234"})
     assert r.status_code == 422
@@ -204,6 +225,12 @@ class _FakeClient:
 
     def get_job(self, job_id):
         return PeriLabJob(job_id=job_id, status=self.status)
+
+    def health(self):
+        return True
+
+    def mpi_available(self):
+        return False
 
     def delete_job(self, job_id):
         self.deleted.append(job_id)
@@ -248,7 +275,7 @@ def _job(db, user_id, minutes_ago, job_id):
 
 def test_sweep_stops_overdue_guest_jobs_only(client, monkeypatch):
     backend = _FakeBackend()
-    monkeypatch.setattr(job_queue, "get_solver_backend", lambda: backend)
+    monkeypatch.setattr(job_queue, "get_solver_backend", lambda *_: backend)
     guest = _guest(client)
     member = _signup(client, "a@x.de")
     with base.SessionLocal() as db:
@@ -268,7 +295,7 @@ def test_sweep_syncs_before_stopping_overdue_job(client, monkeypatch):
     RUNNING in the DB) must be synced to its real status instead of getting
     cancelled and mislabelled "Stopped: guest time limit"."""
     backend = _FakeBackend(status="completed")
-    monkeypatch.setattr(job_queue, "get_solver_backend", lambda: backend)
+    monkeypatch.setattr(job_queue, "get_solver_backend", lambda *_: backend)
     guest = _guest(client)
     with base.SessionLocal() as db:
         overdue = _job(db, guest["user_id"], 30, "g-finished")
@@ -281,8 +308,8 @@ def test_sweep_syncs_before_stopping_overdue_job(client, monkeypatch):
 
 def test_sweep_deletes_expired_guests_with_data(client, monkeypatch, tmp_path):
     backend = _FakeBackend()
-    monkeypatch.setattr(job_queue, "get_solver_backend", lambda: backend)
-    monkeypatch.setattr(account, "get_solver_backend", lambda: backend)
+    monkeypatch.setattr(job_queue, "get_solver_backend", lambda *_: backend)
+    monkeypatch.setattr(account, "get_solver_backend", lambda *_: backend)
     monkeypatch.setattr(FileHandler, "get_local_simulation_path", staticmethod(lambda: str(tmp_path)))
     old_guest = _guest(client)
     new_guest = client.post("/auth/guest").json()

@@ -3,14 +3,16 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { GenerateModelData, GenerateModelResponse, PreviewModelData, PreviewModelResponse, GetModelsData, GetModelsResponse, AddModelData, AddModelResponse, GetValvesData, GetValvesResponse, GetAnalysesData, GetAnalysesResponse, GetConfigData, GetConfigResponse, SaveConfigData, SaveConfigResponse, GetModelData, GetModelResponse, GetPointDataData, GetPointDataResponse, GetWorkspaceFileData, GetWorkspaceFileResponse, ViewInputFileData, ViewInputFileResponse, WriteInputFileData, WriteInputFileResponse, GetOwnModelFileData, GetOwnModelFileResponse, SaveModelFileData, SaveModelFileResponse, DeleteModelFileData, DeleteModelFileResponse, UploadFilesData, UploadFilesResponse, RunModelData, RunModelResponse, DeleteModelRunsData, DeleteModelRunsResponse, GetJobFoldersData, GetJobFoldersResponse, GetStatusData, GetStatusResponse, ListAllRunsResponse, StreamRunLogData, StreamRunLogResponse, GetRunData, GetRunResponse, DeleteRunData, DeleteRunResponse, GetRunLogData, GetRunLogResponse, GetRunInputData, GetRunInputResponse, CancelRunData, CancelRunResponse, RunAnalysisData, RunAnalysisResponse, GetPlotData, GetPlotResponse, GetRunSummaryData, GetRunSummaryResponse, GetResultsData, GetResultsResponse, GetPointDataResultsData, GetPointDataResultsResponse, DeleteStaleUserDataData, DeleteStaleUserDataResponse, GetPublicationsResponse, GetPrognosisEnergyResponse, GetCurrentEnergyResponse, GetMyUsageResponse, GetLicenseStatusResponse, RefreshLicenseResponse, CreateGuestResponse, SignupData, SignupResponse, LoginData, LoginResponse, GetCurrentUserInfoResponse, UpdateAccountSettingsData, UpdateAccountSettingsResponse, ChangePasswordData, ChangePasswordResponse, ForgotPasswordData, ForgotPasswordResponse, ResetPasswordData, ResetPasswordResponse, DeleteAccountData, DeleteAccountResponse, ListApiKeysResponse, CreateApiKeyData, CreateApiKeyResponse, RevokeApiKeyData, RevokeApiKeyResponse, StartOidcLoginResponse, OidcCallbackData, OidcCallbackResponse, ListLibraryItemsData, ListLibraryItemsResponse, CreateLibraryItemData, CreateLibraryItemResponse, UpdateLibraryItemData, UpdateLibraryItemResponse, DeleteLibraryItemData, DeleteLibraryItemResponse, ListProjectsResponse, CreateProjectData, CreateProjectResponse, ListProjectMembersData, ListProjectMembersResponse, AddProjectMemberData, AddProjectMemberResponse, RemoveProjectMemberData, RemoveProjectMemberResponse, ListTeamsResponse, CreateTeamData, CreateTeamResponse, AddTeamMemberData, AddTeamMemberResponse, RemoveTeamMemberData, RemoveTeamMemberResponse, GetPublicConfigResponse, AdminListUsersResponse, AdminUpdateUserData, AdminUpdateUserResponse, AdminListJobsData, AdminListJobsResponse, AdminGetUsageResponse, AdminGetSettingsResponse, AdminUpdateSettingsData, AdminUpdateSettingsResponse, AdminGetAuditLogData, AdminGetAuditLogResponse, HealthcheckHealthGetResponse, GetVersionResponse } from './types.gen';
+import type { GeneratePerihubModelData, GeneratePerihubModelResponse, PreviewModelData, PreviewModelResponse, ListPerihubModelsData, ListPerihubModelsResponse, AddModelData, AddModelResponse, GetPerihubModelParamsData, GetPerihubModelParamsResponse, ListPerihubModelAnalysesData, ListPerihubModelAnalysesResponse, GetPerihubModelConfigData, GetPerihubModelConfigResponse, SaveConfigData, SaveConfigResponse, GetModelData, GetModelResponse, GetPointDataData, GetPointDataResponse, GetWorkspaceFileData, GetWorkspaceFileResponse, GetPerihubInputDeckData, GetPerihubInputDeckResponse, WriteInputFileData, WriteInputFileResponse, GetOwnModelFileData, GetOwnModelFileResponse, SaveModelFileData, SaveModelFileResponse, DeleteModelFileData, DeleteModelFileResponse, UploadFilesData, UploadFilesResponse, RunPerihubSimulationData, RunPerihubSimulationResponse, DeleteModelRunsData, DeleteModelRunsResponse, GetJobFoldersData, GetJobFoldersResponse, GetStatusData, GetStatusResponse, ListPerihubRunsResponse, StreamRunLogData, StreamRunLogResponse, GetPerihubRunData, GetPerihubRunResponse, DeleteRunData, DeleteRunResponse, GetPerihubRunLogData, GetPerihubRunLogResponse, GetRunInputData, GetRunInputResponse, CancelPerihubRunData, CancelPerihubRunResponse, RenderPerihubAnalysisData, RenderPerihubAnalysisResponse, GetPlotData, GetPlotResponse, GetPerihubRunSummaryData, GetPerihubRunSummaryResponse, GetPerihubResultFileData, GetPerihubResultFileResponse, GetResultsData, GetResultsResponse, GetPointDataResultsData, GetPointDataResultsResponse, DeleteStaleUserDataData, DeleteStaleUserDataResponse, GetPublicationsResponse, GetPrognosisEnergyResponse, GetCurrentEnergyResponse, GetMyUsageResponse, GetLicenseStatusResponse, RefreshLicenseResponse, CreateGuestResponse, SignupData, SignupResponse, LoginData, LoginResponse, GetCurrentUserInfoResponse, UpdateAccountSettingsData, UpdateAccountSettingsResponse, ChangePasswordData, ChangePasswordResponse, ForgotPasswordData, ForgotPasswordResponse, ResetPasswordData, ResetPasswordResponse, DeleteAccountData, DeleteAccountResponse, ListApiKeysResponse, CreateApiKeyData, CreateApiKeyResponse, RevokeApiKeyData, RevokeApiKeyResponse, StartOidcLoginResponse, OidcCallbackData, OidcCallbackResponse, GetClusterProfileResponse, SaveClusterProfileData, SaveClusterProfileResponse, DeleteClusterProfileResponse, GenerateClusterKeyResponse, TestClusterConnectionResponse, ListLibraryItemsData, ListLibraryItemsResponse, CreateLibraryItemData, CreateLibraryItemResponse, UpdateLibraryItemData, UpdateLibraryItemResponse, DeleteLibraryItemData, DeleteLibraryItemResponse, ListProjectsResponse, CreateProjectData, CreateProjectResponse, ListProjectMembersData, ListProjectMembersResponse, AddProjectMemberData, AddProjectMemberResponse, RemoveProjectMemberData, RemoveProjectMemberResponse, ListTeamsResponse, CreateTeamData, CreateTeamResponse, AddTeamMemberData, AddTeamMemberResponse, RemoveTeamMemberData, RemoveTeamMemberResponse, GetPublicConfigResponse, AdminListUsersResponse, AdminUpdateUserData, AdminUpdateUserResponse, AdminListJobsData, AdminListJobsResponse, AdminGetUsageResponse, AdminGetSettingsResponse, AdminUpdateSettingsData, AdminUpdateSettingsResponse, AdminGetAuditLogData, AdminGetAuditLogResponse, HealthcheckHealthGetResponse, GetVersionResponse } from './types.gen';
 
 /**
  * Generate Model
  * Generate the model into its folder: save the ModelData JSON, build the point cloud with the model's generator
  * (skipped for `meshSource == "upload"`, which brings its own mesh), then write mesh, node sets and the PeriLab
- * input deck. 404 if the generator is missing or the point count exceeds the caller's node limit, 422 if an
- * uploaded mesh is expected but missing from the folder.
+ * input deck. Both `data` and `valves` are optional (the whole body may be left out): each falls back to the model's
+ * defaults, so `model_name` alone generates the default model. Next: run_perihub_simulation with the same
+ * model_name/model_folder_name. 404 if the generator is missing or the point count exceeds the caller's node
+ * limit, 422 if an uploaded mesh is expected but missing from the folder.
  * @param data The data for the request.
  * @param data.modelName
  * @param data.modelFolderName
@@ -18,7 +20,7 @@ import type { GenerateModelData, GenerateModelResponse, PreviewModelData, Previe
  * @returns GenerateResult Successful Response
  * @throws ApiError
  */
-export const generateModel = (data: GenerateModelData): CancelablePromise<GenerateModelResponse> => { return __request(OpenAPI, {
+export const generatePerihubModel = (data: GeneratePerihubModelData): CancelablePromise<GeneratePerihubModelResponse> => { return __request(OpenAPI, {
     method: 'POST',
     url: '/workspaces/{model_name}/{model_folder_name}/generate',
     path: {
@@ -68,10 +70,10 @@ export const previewModel = (data: PreviewModelData): CancelablePromise<PreviewM
  * @param data The data for the request.
  * @param data.ownOnly
  * @param data.verify
- * @returns unknown Successful Response
+ * @returns ModelInfo Successful Response
  * @throws ApiError
  */
-export const getModels = (data: GetModelsData = {}): CancelablePromise<GetModelsResponse> => { return __request(OpenAPI, {
+export const listPerihubModels = (data: ListPerihubModelsData = {}): CancelablePromise<ListPerihubModelsResponse> => { return __request(OpenAPI, {
     method: 'GET',
     url: '/models',
     query: {
@@ -114,7 +116,7 @@ export const addModel = (data: AddModelData): CancelablePromise<AddModelResponse
  * @returns Valves Successful Response
  * @throws ApiError
  */
-export const getValves = (data: GetValvesData): CancelablePromise<GetValvesResponse> => { return __request(OpenAPI, {
+export const getPerihubModelParams = (data: GetPerihubModelParamsData): CancelablePromise<GetPerihubModelParamsResponse> => { return __request(OpenAPI, {
     method: 'GET',
     url: '/models/{model_name}/params',
     path: {
@@ -133,7 +135,7 @@ export const getValves = (data: GetValvesData): CancelablePromise<GetValvesRespo
  * @returns AnalysisInfo Successful Response
  * @throws ApiError
  */
-export const getAnalyses = (data: GetAnalysesData): CancelablePromise<GetAnalysesResponse> => { return __request(OpenAPI, {
+export const listPerihubModelAnalyses = (data: ListPerihubModelAnalysesData): CancelablePromise<ListPerihubModelAnalysesResponse> => { return __request(OpenAPI, {
     method: 'GET',
     url: '/models/{model_name}/analyses',
     path: {
@@ -147,13 +149,13 @@ export const getAnalyses = (data: GetAnalysesData): CancelablePromise<GetAnalyse
 /**
  * Get Config
  * A model's default ModelData config (`<Name>.json`); a built-in model wins over an own model of the same name.
- * Edit it and send it as `data` to generate_model and as the body of run_model.
+ * Edit it and send it as `data` to generate_perihub_model (which uses it as is when `data` is left out).
  * @param data The data for the request.
  * @param data.modelName
  * @returns ModelData Successful Response
  * @throws ApiError
  */
-export const getConfig = (data: GetConfigData): CancelablePromise<GetConfigResponse> => { return __request(OpenAPI, {
+export const getPerihubModelConfig = (data: GetPerihubModelConfigData): CancelablePromise<GetPerihubModelConfigResponse> => { return __request(OpenAPI, {
     method: 'GET',
     url: '/models/{model_name}/config',
     path: {
@@ -270,7 +272,7 @@ export const getWorkspaceFile = (data: GetWorkspaceFileData): CancelablePromise<
  * @returns string Successful Response
  * @throws ApiError
  */
-export const viewInputFile = (data: ViewInputFileData): CancelablePromise<ViewInputFileResponse> => { return __request(OpenAPI, {
+export const getPerihubInputDeck = (data: GetPerihubInputDeckData): CancelablePromise<GetPerihubInputDeckResponse> => { return __request(OpenAPI, {
     method: 'GET',
     url: '/workspaces/{model_name}/{model_folder_name}/input-deck',
     path: {
@@ -403,27 +405,31 @@ export const uploadFiles = (data: UploadFilesData): CancelablePromise<UploadFile
 
 /**
  * Run Model
- * Submit a generated model folder to the PeriLab API as a new run and return its `run_id`. Requires a
- * database-backed account; 429 when the caller's quota or the instance's job slots are used up, 503 when PeriLab is
- * offline, 404 when this folder already has an active run. Poll GET /jobs/{run_id} (get_run) with the returned
- * run_id.
+ * Submit a generated model folder to the PeriLab API as a new run and return its `run_id`. The body is optional:
+ * without it the ModelData generate_perihub_model saved in `model_name`/`model_folder_name` is used (404 if the
+ * folder was never generated); a body overrides it (only its `job` settings, e.g. `job.tasks` MPI processes, apply
+ * here - the input deck is always the one generate wrote). Requires a database-backed account; 429 when the
+ * caller's quota or the instance's job slots are used up, 503 when PeriLab is offline, 404 when this folder already
+ * has an active run. Poll GET /jobs/{run_id} (get_perihub_run) with the returned run_id.
  * @param data The data for the request.
- * @param data.requestBody
  * @param data.modelName
  * @param data.modelFolderName
  * @param data.verbose
  * @param data.jobIds
+ * @param data.solver PeriLab server to run on; default: the instance's default (see GET /config/public). 'cluster' submits to the caller's own Slurm cluster profile (enterprise, see save_cluster_profile)
+ * @param data.requestBody
  * @returns RunSubmitted Successful Response
  * @throws ApiError
  */
-export const runModel = (data: RunModelData): CancelablePromise<RunModelResponse> => { return __request(OpenAPI, {
+export const runPerihubSimulation = (data: RunPerihubSimulationData = {}): CancelablePromise<RunPerihubSimulationResponse> => { return __request(OpenAPI, {
     method: 'POST',
     url: '/jobs',
     query: {
         model_name: data.modelName,
         model_folder_name: data.modelFolderName,
         verbose: data.verbose,
-        job_ids: data.jobIds
+        job_ids: data.jobIds,
+        solver: data.solver
     },
     body: data.requestBody,
     mediaType: 'application/json',
@@ -508,7 +514,7 @@ export const getStatus = (data: GetStatusData): CancelablePromise<GetStatusRespo
  * @returns RunStatus Successful Response
  * @throws ApiError
  */
-export const listAllRuns = (): CancelablePromise<ListAllRunsResponse> => { return __request(OpenAPI, {
+export const listPerihubRuns = (): CancelablePromise<ListPerihubRunsResponse> => { return __request(OpenAPI, {
     method: 'GET',
     url: '/jobs/runs'
 }); };
@@ -540,16 +546,16 @@ export const streamRunLog = (data: StreamRunLogData): CancelablePromise<StreamRu
 
 /**
  * Get Run
- * Live status of one run (synced with PeriLab first). Poll this with the `run_id` from `run_model` until
- * `status` is final: `queued`/`running` are active; `done`, `failed` and `cancelled` are final. `results` is
- * true once Exodus output exists (then call `get_run_summary`); on `failed`, `error` holds the reason and
- * `get_run_log` the solver output.
+ * Live status of one run (synced with PeriLab first). Poll this with the `run_id` from `run_perihub_simulation`
+ * until `status` is final: `queued`/`running` are active; `done`, `failed` and `cancelled` are final. `results` is
+ * true once Exodus output exists (then call `get_perihub_run_summary`); on `failed`, `error` holds the reason and
+ * `get_perihub_run_log` the solver output.
  * @param data The data for the request.
  * @param data.runId
  * @returns RunStatus Successful Response
  * @throws ApiError
  */
-export const getRun = (data: GetRunData): CancelablePromise<GetRunResponse> => { return __request(OpenAPI, {
+export const getPerihubRun = (data: GetPerihubRunData): CancelablePromise<GetPerihubRunResponse> => { return __request(OpenAPI, {
     method: 'GET',
     url: '/jobs/{run_id}',
     path: {
@@ -593,7 +599,7 @@ export const deleteRun = (data: DeleteRunData): CancelablePromise<DeleteRunRespo
  * @returns string The end of the run's log
  * @throws ApiError
  */
-export const getRunLog = (data: GetRunLogData): CancelablePromise<GetRunLogResponse> => { return __request(OpenAPI, {
+export const getPerihubRunLog = (data: GetPerihubRunLogData): CancelablePromise<GetPerihubRunLogResponse> => { return __request(OpenAPI, {
     method: 'GET',
     url: '/jobs/{run_id}/log',
     path: {
@@ -638,7 +644,7 @@ export const getRunInput = (data: GetRunInputData): CancelablePromise<GetRunInpu
  * @returns RunCancelled Successful Response
  * @throws ApiError
  */
-export const cancelRun = (data: CancelRunData): CancelablePromise<CancelRunResponse> => { return __request(OpenAPI, {
+export const cancelPerihubRun = (data: CancelPerihubRunData): CancelablePromise<CancelPerihubRunResponse> => { return __request(OpenAPI, {
     method: 'PUT',
     url: '/jobs/{run_id}/cancel',
     path: {
@@ -661,7 +667,7 @@ export const cancelRun = (data: CancelRunData): CancelablePromise<CancelRunRespo
  * @returns unknown The analysis image
  * @throws ApiError
  */
-export const runAnalysis = (data: RunAnalysisData): CancelablePromise<RunAnalysisResponse> => { return __request(OpenAPI, {
+export const renderPerihubAnalysis = (data: RenderPerihubAnalysisData): CancelablePromise<RenderPerihubAnalysisResponse> => { return __request(OpenAPI, {
     method: 'POST',
     url: '/results/analysis',
     query: {
@@ -707,21 +713,44 @@ export const getPlot = (data: GetPlotData = {}): CancelablePromise<GetPlotRespon
 
 /**
  * Get Run Summary
- * Compact digest of a run's results - call this once get_run reports `results: true`. Per Exodus output: the
- * last written step, its time, min/max of every point variable (vectors also as magnitude) and the global
- * variables; per CSV output: final/min/max of every column; plus the analyses run_analysis can render. While
- * a run is still active this reflects the output written so far (see `status`). Only available when PeriLab
+ * Compact digest of a run's results - call this once get_perihub_run reports `results: true`. Per Exodus output:
+ * the last written step, its time, min/max of every point variable (vectors also as magnitude) and the global
+ * variables; per CSV output: final/min/max of every column; plus the analyses render_perihub_analysis can render
+ * and the result `files` get_perihub_result_file downloads.
+ * While a run is still active this reflects the output written so far (see `status`). Only available when PeriLab
  * runs locally.
  * @param data The data for the request.
  * @param data.runId
  * @returns RunSummary Successful Response
  * @throws ApiError
  */
-export const getRunSummary = (data: GetRunSummaryData): CancelablePromise<GetRunSummaryResponse> => { return __request(OpenAPI, {
+export const getPerihubRunSummary = (data: GetPerihubRunSummaryData): CancelablePromise<GetPerihubRunSummaryResponse> => { return __request(OpenAPI, {
     method: 'GET',
     url: '/results/summary',
     query: {
         run_id: data.runId
+    },
+    errors: {
+        422: 'Validation Error'
+    }
+}); };
+
+/**
+ * Get Result File
+ * Download one result file of a run, e.g. its Exodus output `Dogbone_Output1.e`, as raw bytes. `filename` is
+ * one of get_perihub_run_summary's `files` (with its extension). 404 if the run has no such file (yet).
+ * @param data The data for the request.
+ * @param data.runId
+ * @param data.filename
+ * @returns binary The file's bytes
+ * @throws ApiError
+ */
+export const getPerihubResultFile = (data: GetPerihubResultFileData): CancelablePromise<GetPerihubResultFileResponse> => { return __request(OpenAPI, {
+    method: 'GET',
+    url: '/results/{run_id}/files/{filename}',
+    path: {
+        run_id: data.runId,
+        filename: data.filename
     },
     errors: {
         422: 'Validation Error'
@@ -894,7 +923,7 @@ export const refreshLicense = (): CancelablePromise<RefreshLicenseResponse> => {
  * Create a throwaway guest account and return its session token. Only when the admin setting `guest_access` is
  * on (404 otherwise). Guests skip signup_open and the seat limit, can only run bounded jobs of built-in models
  * (support/guest.py) and are deleted after `guest_retention_days` (support/guest_sweeper.py).
- * @returns app__routers__oauth__AuthResponse Successful Response
+ * @returns AuthResponse Successful Response
  * @throws ApiError
  */
 export const createGuest = (): CancelablePromise<CreateGuestResponse> => { return __request(OpenAPI, {
@@ -908,7 +937,7 @@ export const createGuest = (): CancelablePromise<CreateGuestResponse> => { retur
  * token. 409 if the email is taken, 422 for passwords under 8 characters or a reserved 'Guest-' display name.
  * @param data The data for the request.
  * @param data.requestBody
- * @returns app__routers__oauth__AuthResponse Successful Response
+ * @returns AuthResponse Successful Response
  * @throws ApiError
  */
 export const signup = (data: SignupData): CancelablePromise<SignupResponse> => { return __request(OpenAPI, {
@@ -927,7 +956,7 @@ export const signup = (data: SignupData): CancelablePromise<SignupResponse> => {
  * credentials, 403 for deactivated accounts, 429 after 10 wrong passwords for the email within 15 minutes.
  * @param data The data for the request.
  * @param data.requestBody
- * @returns app__routers__oauth__AuthResponse Successful Response
+ * @returns AuthResponse Successful Response
  * @throws ApiError
  */
 export const login = (data: LoginData): CancelablePromise<LoginResponse> => { return __request(OpenAPI, {
@@ -1116,10 +1145,10 @@ export const startOidcLogin = (): CancelablePromise<StartOidcLoginResponse> => {
  * Exchanges the authorization `code` for tokens, fetches userinfo, and
  * finds or creates the corresponding local User. The frontend is
  * responsible for verifying `state` matches what /oidc/login returned
- * before calling this - see support/oidc_client.py's docstring.
+ * before calling this - see ee/oidc_client.py's docstring.
  * @param data The data for the request.
  * @param data.code
- * @returns app__routers__oauth__AuthResponse Successful Response
+ * @returns AuthResponse Successful Response
  * @throws ApiError
  */
 export const oidcCallback = (data: OidcCallbackData): CancelablePromise<OidcCallbackResponse> => { return __request(OpenAPI, {
@@ -1131,6 +1160,72 @@ export const oidcCallback = (data: OidcCallbackData): CancelablePromise<OidcCall
     errors: {
         422: 'Validation Error'
     }
+}); };
+
+/**
+ * Get Cluster Profile
+ * The caller's cluster profile (never the private key); 404 if they have none.
+ * @returns ClusterProfileOut Successful Response
+ * @throws ApiError
+ */
+export const getClusterProfile = (): CancelablePromise<GetClusterProfileResponse> => { return __request(OpenAPI, {
+    method: 'GET',
+    url: '/cluster/profile'
+}); };
+
+/**
+ * Save Cluster Profile
+ * Create or update the caller's cluster profile. 400 if the host isn't on the admin's allow-list; 409 when the
+ * login or workdir would change while cluster runs are in progress (they'd become unreachable).
+ * @param data The data for the request.
+ * @param data.requestBody
+ * @returns ClusterProfileOut Successful Response
+ * @throws ApiError
+ */
+export const saveClusterProfile = (data: SaveClusterProfileData): CancelablePromise<SaveClusterProfileResponse> => { return __request(OpenAPI, {
+    method: 'PUT',
+    url: '/cluster/profile',
+    body: data.requestBody,
+    mediaType: 'application/json',
+    errors: {
+        422: 'Validation Error'
+    }
+}); };
+
+/**
+ * Delete Cluster Profile
+ * Delete the caller's cluster profile and key. 409 while cluster runs are in progress.
+ * @returns void Successful Response
+ * @throws ApiError
+ */
+export const deleteClusterProfile = (): CancelablePromise<DeleteClusterProfileResponse> => { return __request(OpenAPI, {
+    method: 'DELETE',
+    url: '/cluster/profile'
+}); };
+
+/**
+ * Generate Cluster Key
+ * Generate a new ed25519 keypair for the caller's profile, replacing the old one, and return the public key to
+ * add to ~/.ssh/authorized_keys on the cluster. 409 while cluster runs are in progress.
+ * @returns ClusterKey Successful Response
+ * @throws ApiError
+ */
+export const generateClusterKey = (): CancelablePromise<GenerateClusterKeyResponse> => { return __request(OpenAPI, {
+    method: 'POST',
+    url: '/cluster/profile/key'
+}); };
+
+/**
+ * Test Cluster Connection
+ * Log in to the cluster with the caller's key, pin its host key on the first success, and check that `sbatch`
+ * works and `perilab_path` exists. 503 when the cluster can't be reached or the key isn't authorized, 409 when its
+ * host key changed since it was pinned.
+ * @returns ClusterTestResult Successful Response
+ * @throws ApiError
+ */
+export const testClusterConnection = (): CancelablePromise<TestClusterConnectionResponse> => { return __request(OpenAPI, {
+    method: 'POST',
+    url: '/cluster/profile/test'
 }); };
 
 /**
@@ -1437,7 +1532,7 @@ export const adminUpdateUser = (data: AdminUpdateUserData): CancelablePromise<Ad
 
 /**
  * List Jobs
- * The organization's runs across all users, newest first (max 500). Cancel via `cancel_run`.
+ * The organization's runs across all users, newest first (max 500). Cancel via `cancel_perihub_run`.
  * @param data The data for the request.
  * @param data.activeOnly
  * @returns AdminJob Successful Response

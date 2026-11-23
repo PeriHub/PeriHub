@@ -37,6 +37,10 @@ export type AdminSettings = {
     guest_max_job_minutes: number;
     guest_max_concurrent_jobs: number;
     guest_retention_days: number;
+    /**
+     * Comma-separated SSH hosts for cluster jobs; empty = off
+     */
+    cluster_allowed_hosts?: string;
 };
 
 export type default_role = 'member' | 'viewer';
@@ -56,6 +60,10 @@ export type AdminSettingsResponse = {
     guest_max_job_minutes: number;
     guest_max_concurrent_jobs: number;
     guest_retention_days: number;
+    /**
+     * Comma-separated SSH hosts for cluster jobs; empty = off
+     */
+    cluster_allowed_hosts?: string;
     /**
      * Keys saved in the DB; the rest use env/default values
      */
@@ -117,6 +125,13 @@ export type ApiKeyInfo = {
     last_used_at: string | null;
 };
 
+export type AuthResponse = {
+    token: string;
+    user_id: string;
+    display_name: string;
+    role: string;
+};
+
 export type AuthorizationUrlResponse = {
     authorization_url: string;
     state: string;
@@ -136,9 +151,15 @@ export type BlockFunction = {
     function: string;
 };
 
-export type Body_generate_model = {
-    data: ModelData;
-    valves: Valves;
+export type Body_generate_perihub_model = {
+    /**
+     * The model's ModelData; default: get_perihub_model_config's default config
+     */
+    data?: ModelData | null;
+    /**
+     * The model's parameters; default: get_perihub_model_params' default values
+     */
+    valves?: Valves | null;
 };
 
 export type Body_preview_model = {
@@ -155,7 +176,7 @@ export type Body_save_model_file = {
 };
 
 export type Body_upload_files = {
-    files: Array<((Blob | File))>;
+    files: Array<(string)>;
 };
 
 export type BondFilters = {
@@ -185,6 +206,77 @@ export type BoundaryConditions = {
 export type ChangePasswordRequest = {
     current_password: string;
     new_password: string;
+};
+
+export type ClusterKey = {
+    public_key: string;
+};
+
+export type ClusterProfileIn = {
+    host: string;
+    port?: number;
+    username: string;
+    account: string;
+    /**
+     * Julia project of your PeriLab install
+     */
+    perilab_path: string;
+    /**
+     * Remote base folder for runs
+     */
+    workdir?: string;
+    /**
+     * Empty = the cluster's default partition
+     */
+    partition?: string;
+    time_limit?: string;
+    /**
+     * sbatch script with {{placeholders}}; null = the default
+     */
+    job_template?: string | null;
+};
+
+export type ClusterProfileOut = {
+    host: string;
+    port?: number;
+    username: string;
+    account: string;
+    /**
+     * Julia project of your PeriLab install
+     */
+    perilab_path: string;
+    /**
+     * Remote base folder for runs
+     */
+    workdir?: string;
+    /**
+     * Empty = the cluster's default partition
+     */
+    partition?: string;
+    time_limit?: string;
+    /**
+     * sbatch script with {{placeholders}}; null = the default
+     */
+    job_template?: string | null;
+    /**
+     * Add this line to ~/.ssh/authorized_keys on the cluster
+     */
+    public_key?: string | null;
+    /**
+     * Pinned by the first successful connection test
+     */
+    host_key_fingerprint?: string | null;
+    /**
+     * Used while job_template is null
+     */
+    default_job_template?: string;
+};
+
+export type ClusterTestResult = {
+    ok: boolean;
+    host_key_fingerprint: string;
+    sbatch: string;
+    perilab_found: boolean;
 };
 
 export type ColumnSummary = {
@@ -298,7 +390,8 @@ export type Gcode = {
 };
 
 /**
- * What generate_model wrote into the model folder; the folder can now be submitted with run_model.
+ * What generate_perihub_model wrote into the model folder; the folder can now be submitted with
+ * run_perihub_simulation.
  */
 export type GenerateResult = {
     model_name: string;
@@ -446,6 +539,37 @@ export type ModelData = {
     thermal?: Array<ThermalModel>;
 };
 
+/**
+ * One entry of the model list (support/model/loader.py metadata).
+ */
+export type ModelInfo = {
+    /**
+     * The model's name: pass it as `model_name` to the other calls
+     */
+    name: string;
+    /**
+     * Same as `name` (kept for the frontend)
+     */
+    file: string;
+    title: string;
+    description: string;
+    author: string;
+    version: string;
+    requirements: string;
+    /**
+     * Generator format: "yaml", "python" or "gcode"
+     */
+    format: string;
+    /**
+     * An own (uploaded) model rather than a built-in one
+     */
+    own: boolean;
+    /**
+     * Why the model can't be loaded (own models only)
+     */
+    error?: string | null;
+};
+
 export type NodeSet = {
     nodeSetId?: number | null;
     file: string;
@@ -566,6 +690,10 @@ export type RunDeleted = {
  */
 export type RunStatus = {
     id: string;
+    /**
+     * Same as `id`; the name run_perihub_simulation returns it under
+     */
+    run_id: string;
     model_name: string;
     model_folder_name: string;
     status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
@@ -588,7 +716,7 @@ export type RunStatus = {
 export type status = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 
 /**
- * A submitted run: poll GET /jobs/{run_id} (`get_run`) until its status is final.
+ * A submitted run: poll GET /jobs/{run_id} (`get_perihub_run`) until its status is final.
  */
 export type RunSubmitted = {
     run_id: string;
@@ -598,7 +726,7 @@ export type RunSubmitted = {
 
 /**
  * Compact digest of a run's results, small enough to reason about. Heavy data stays behind get_results
- * (Exodus download), get_plot (full CSV series) and run_analysis (PNG).
+ * (Exodus download), get_plot (full CSV series) and render_perihub_analysis (PNG).
  */
 export type RunSummary = {
     run_id: string;
@@ -613,9 +741,13 @@ export type RunSummary = {
         };
     };
     /**
-     * ids of the model's @analysis functions, usable with run_analysis
+     * ids of the model's @analysis functions, usable with render_perihub_analysis
      */
     analyses: Array<(string)>;
+    /**
+     * Result file names (Exodus `.e`, `.csv`, ...), downloadable with get_perihub_result_file
+     */
+    files: Array<(string)>;
 };
 
 export type SignupRequest = {
@@ -693,6 +825,10 @@ export type ValidationError = {
     loc: Array<(string | number)>;
     msg: string;
     type: string;
+    input?: unknown;
+    ctx?: {
+        [key: string]: unknown;
+    };
 };
 
 export type Valve = {
@@ -726,20 +862,13 @@ export type VersionData = {
     perilab_latest: string;
 };
 
-export type app__routers__oauth__AuthResponse = {
-    token: string;
-    user_id: string;
-    display_name: string;
-    role: string;
-};
-
-export type GenerateModelData = {
+export type GeneratePerihubModelData = {
     modelFolderName: string;
     modelName: string;
-    requestBody: Body_generate_model;
+    requestBody?: Body_generate_perihub_model;
 };
 
-export type GenerateModelResponse = GenerateResult;
+export type GeneratePerihubModelResponse = GenerateResult;
 
 export type PreviewModelData = {
     modelName: string;
@@ -748,14 +877,12 @@ export type PreviewModelData = {
 
 export type PreviewModelResponse = PreviewResponse;
 
-export type GetModelsData = {
+export type ListPerihubModelsData = {
     ownOnly?: boolean;
     verify?: boolean;
 };
 
-export type GetModelsResponse = Array<{
-    [key: string]: unknown;
-}>;
+export type ListPerihubModelsResponse = Array<ModelInfo>;
 
 export type AddModelData = {
     description: string;
@@ -765,23 +892,23 @@ export type AddModelData = {
 
 export type AddModelResponse = string;
 
-export type GetValvesData = {
+export type GetPerihubModelParamsData = {
     modelName: string;
 };
 
-export type GetValvesResponse = Valves;
+export type GetPerihubModelParamsResponse = Valves;
 
-export type GetAnalysesData = {
+export type ListPerihubModelAnalysesData = {
     modelName: string;
 };
 
-export type GetAnalysesResponse = Array<AnalysisInfo>;
+export type ListPerihubModelAnalysesResponse = Array<AnalysisInfo>;
 
-export type GetConfigData = {
+export type GetPerihubModelConfigData = {
     modelName: string;
 };
 
-export type GetConfigResponse = ModelData;
+export type GetPerihubModelConfigResponse = ModelData;
 
 export type SaveConfigData = {
     modelName: string;
@@ -814,12 +941,12 @@ export type GetWorkspaceFileData = {
 
 export type GetWorkspaceFileResponse = unknown;
 
-export type ViewInputFileData = {
+export type GetPerihubInputDeckData = {
     modelFolderName: string;
     modelName: string;
 };
 
-export type ViewInputFileResponse = string;
+export type GetPerihubInputDeckResponse = string;
 
 export type WriteInputFileData = {
     inputString: string;
@@ -858,15 +985,19 @@ export type UploadFilesData = {
 
 export type UploadFilesResponse = string;
 
-export type RunModelData = {
+export type RunPerihubSimulationData = {
     jobIds?: string | null;
     modelFolderName?: string;
     modelName?: string;
-    requestBody: ModelData;
+    requestBody?: ModelData | null;
+    /**
+     * PeriLab server to run on; default: the instance's default (see GET /config/public). 'cluster' submits to the caller's own Slurm cluster profile (enterprise, see save_cluster_profile)
+     */
+    solver?: 'local' | 'external' | 'cluster' | null;
     verbose?: boolean;
 };
 
-export type RunModelResponse = RunSubmitted;
+export type RunPerihubSimulationResponse = RunSubmitted;
 
 export type DeleteModelRunsData = {
     /**
@@ -893,7 +1024,7 @@ export type GetStatusData = {
 
 export type GetStatusResponse = Status;
 
-export type ListAllRunsResponse = Array<RunStatus>;
+export type ListPerihubRunsResponse = Array<RunStatus>;
 
 export type StreamRunLogData = {
     debug?: boolean;
@@ -902,11 +1033,11 @@ export type StreamRunLogData = {
 
 export type StreamRunLogResponse = unknown;
 
-export type GetRunData = {
+export type GetPerihubRunData = {
     runId: string;
 };
 
-export type GetRunResponse = RunStatus;
+export type GetPerihubRunResponse = RunStatus;
 
 export type DeleteRunData = {
     runId: string;
@@ -914,7 +1045,7 @@ export type DeleteRunData = {
 
 export type DeleteRunResponse = RunDeleted;
 
-export type GetRunLogData = {
+export type GetPerihubRunLogData = {
     debug?: boolean;
     runId: string;
     /**
@@ -923,7 +1054,7 @@ export type GetRunLogData = {
     tail?: number;
 };
 
-export type GetRunLogResponse = string;
+export type GetPerihubRunLogResponse = string;
 
 export type GetRunInputData = {
     runId: string;
@@ -931,13 +1062,13 @@ export type GetRunInputData = {
 
 export type GetRunInputResponse = string;
 
-export type CancelRunData = {
+export type CancelPerihubRunData = {
     runId: string;
 };
 
-export type CancelRunResponse = RunCancelled;
+export type CancelPerihubRunResponse = RunCancelled;
 
-export type RunAnalysisData = {
+export type RenderPerihubAnalysisData = {
     analysisId: string;
     modelFolderName?: string;
     modelName: string;
@@ -945,7 +1076,7 @@ export type RunAnalysisData = {
     runId?: string | null;
 };
 
-export type RunAnalysisResponse = unknown;
+export type RenderPerihubAnalysisResponse = unknown;
 
 export type GetPlotData = {
     deviationsEnabled?: boolean;
@@ -959,11 +1090,18 @@ export type GetPlotResponse = {
     [key: string]: Array<(number | string)>;
 };
 
-export type GetRunSummaryData = {
+export type GetPerihubRunSummaryData = {
     runId: string;
 };
 
-export type GetRunSummaryResponse = RunSummary;
+export type GetPerihubRunSummaryResponse = RunSummary;
+
+export type GetPerihubResultFileData = {
+    filename: string;
+    runId: string;
+};
+
+export type GetPerihubResultFileResponse = (Blob | File);
 
 export type GetResultsData = {
     allData?: boolean;
@@ -1011,19 +1149,19 @@ export type GetLicenseStatusResponse = LicenseStatus;
 
 export type RefreshLicenseResponse = LicenseStatus;
 
-export type CreateGuestResponse = app__routers__oauth__AuthResponse;
+export type CreateGuestResponse = AuthResponse;
 
 export type SignupData = {
     requestBody: SignupRequest;
 };
 
-export type SignupResponse = app__routers__oauth__AuthResponse;
+export type SignupResponse = AuthResponse;
 
 export type LoginData = {
     requestBody: LoginRequest;
 };
 
-export type LoginResponse = app__routers__oauth__AuthResponse;
+export type LoginResponse = AuthResponse;
 
 export type GetCurrentUserInfoResponse = MeResponse;
 
@@ -1077,7 +1215,21 @@ export type OidcCallbackData = {
     code: string;
 };
 
-export type OidcCallbackResponse = app__routers__oauth__AuthResponse;
+export type OidcCallbackResponse = AuthResponse;
+
+export type GetClusterProfileResponse = ClusterProfileOut;
+
+export type SaveClusterProfileData = {
+    requestBody: ClusterProfileIn;
+};
+
+export type SaveClusterProfileResponse = ClusterProfileOut;
+
+export type DeleteClusterProfileResponse = void;
+
+export type GenerateClusterKeyResponse = ClusterKey;
+
+export type TestClusterConnectionResponse = ClusterTestResult;
 
 export type ListLibraryItemsData = {
     kind: 'model-config' | 'material';
@@ -1210,7 +1362,7 @@ export type GetVersionResponse = VersionData;
 export type $OpenApiTs = {
     '/workspaces/{model_name}/{model_folder_name}/generate': {
         post: {
-            req: GenerateModelData;
+            req: GeneratePerihubModelData;
             res: {
                 /**
                  * Successful Response
@@ -1240,14 +1392,12 @@ export type $OpenApiTs = {
     };
     '/models': {
         get: {
-            req: GetModelsData;
+            req: ListPerihubModelsData;
             res: {
                 /**
                  * Successful Response
                  */
-                200: Array<{
-                    [key: string]: unknown;
-                }>;
+                200: Array<ModelInfo>;
                 /**
                  * Validation Error
                  */
@@ -1270,7 +1420,7 @@ export type $OpenApiTs = {
     };
     '/models/{model_name}/params': {
         get: {
-            req: GetValvesData;
+            req: GetPerihubModelParamsData;
             res: {
                 /**
                  * Successful Response
@@ -1285,7 +1435,7 @@ export type $OpenApiTs = {
     };
     '/models/{model_name}/analyses': {
         get: {
-            req: GetAnalysesData;
+            req: ListPerihubModelAnalysesData;
             res: {
                 /**
                  * Successful Response
@@ -1300,7 +1450,7 @@ export type $OpenApiTs = {
     };
     '/models/{model_name}/config': {
         get: {
-            req: GetConfigData;
+            req: GetPerihubModelConfigData;
             res: {
                 /**
                  * Successful Response
@@ -1373,7 +1523,7 @@ export type $OpenApiTs = {
     };
     '/workspaces/{model_name}/{model_folder_name}/input-deck': {
         get: {
-            req: ViewInputFileData;
+            req: GetPerihubInputDeckData;
             res: {
                 /**
                  * Successful Response
@@ -1459,7 +1609,7 @@ export type $OpenApiTs = {
     };
     '/jobs': {
         post: {
-            req: RunModelData;
+            req: RunPerihubSimulationData;
             res: {
                 /**
                  * Successful Response
@@ -1544,7 +1694,7 @@ export type $OpenApiTs = {
     };
     '/jobs/{run_id}': {
         get: {
-            req: GetRunData;
+            req: GetPerihubRunData;
             res: {
                 /**
                  * Successful Response
@@ -1572,7 +1722,7 @@ export type $OpenApiTs = {
     };
     '/jobs/{run_id}/log': {
         get: {
-            req: GetRunLogData;
+            req: GetPerihubRunLogData;
             res: {
                 /**
                  * The end of the run's log
@@ -1602,7 +1752,7 @@ export type $OpenApiTs = {
     };
     '/jobs/{run_id}/cancel': {
         put: {
-            req: CancelRunData;
+            req: CancelPerihubRunData;
             res: {
                 /**
                  * Successful Response
@@ -1617,7 +1767,7 @@ export type $OpenApiTs = {
     };
     '/results/analysis': {
         post: {
-            req: RunAnalysisData;
+            req: RenderPerihubAnalysisData;
             res: {
                 /**
                  * The analysis image
@@ -1649,12 +1799,27 @@ export type $OpenApiTs = {
     };
     '/results/summary': {
         get: {
-            req: GetRunSummaryData;
+            req: GetPerihubRunSummaryData;
             res: {
                 /**
                  * Successful Response
                  */
                 200: RunSummary;
+                /**
+                 * Validation Error
+                 */
+                422: HTTPValidationError;
+            };
+        };
+    };
+    '/results/{run_id}/files/{filename}': {
+        get: {
+            req: GetPerihubResultFileData;
+            res: {
+                /**
+                 * The file's bytes
+                 */
+                200: (Blob | File);
                 /**
                  * Validation Error
                  */
@@ -1775,7 +1940,7 @@ export type $OpenApiTs = {
                 /**
                  * Successful Response
                  */
-                200: app__routers__oauth__AuthResponse;
+                200: AuthResponse;
             };
         };
     };
@@ -1786,7 +1951,7 @@ export type $OpenApiTs = {
                 /**
                  * Successful Response
                  */
-                200: app__routers__oauth__AuthResponse;
+                200: AuthResponse;
                 /**
                  * Validation Error
                  */
@@ -1801,7 +1966,7 @@ export type $OpenApiTs = {
                 /**
                  * Successful Response
                  */
-                200: app__routers__oauth__AuthResponse;
+                200: AuthResponse;
                 /**
                  * Validation Error
                  */
@@ -1947,11 +2112,62 @@ export type $OpenApiTs = {
                 /**
                  * Successful Response
                  */
-                200: app__routers__oauth__AuthResponse;
+                200: AuthResponse;
                 /**
                  * Validation Error
                  */
                 422: HTTPValidationError;
+            };
+        };
+    };
+    '/cluster/profile': {
+        get: {
+            res: {
+                /**
+                 * Successful Response
+                 */
+                200: ClusterProfileOut;
+            };
+        };
+        put: {
+            req: SaveClusterProfileData;
+            res: {
+                /**
+                 * Successful Response
+                 */
+                200: ClusterProfileOut;
+                /**
+                 * Validation Error
+                 */
+                422: HTTPValidationError;
+            };
+        };
+        delete: {
+            res: {
+                /**
+                 * Successful Response
+                 */
+                204: void;
+            };
+        };
+    };
+    '/cluster/profile/key': {
+        post: {
+            res: {
+                /**
+                 * Successful Response
+                 */
+                200: ClusterKey;
+            };
+        };
+    };
+    '/cluster/profile/test': {
+        post: {
+            res: {
+                /**
+                 * Successful Response
+                 */
+                200: ClusterTestResult;
             };
         };
     };

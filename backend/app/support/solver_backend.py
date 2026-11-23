@@ -16,13 +16,19 @@ without a database, since there is no longer a pid.txt-style filesystem
 signal to fall back on.
 """
 
+import json
 import os
+import shutil
+import time
+from typing import Callable
+
+from fastapi import HTTPException
 
 from ..db import base
 from . import gcode_mesh_cache
 from .admin_settings import instance_setting
 from .deck_guard import check_input_deck
-from .file_handler import safe_segment
+from .file_handler import FileHandler, safe_segment
 from .globals import (
     external_perilab_url,
     local_perilab_api_url,
@@ -71,8 +77,10 @@ class PeriLabSolverBackend(SolverBackend):
     """Talks to a PeriLab API instance - either the bundled local container
     or a customer-hosted external one, depending on `base_url`."""
 
-    def __init__(self, base_url: str, shares_local_filesystem: bool):
-        self._client = PeriLabApiClient(base_url)
+    def __init__(self, base_url: str, shares_local_filesystem: bool, client=None):
+        """`client`: anything with PeriLabApiClient's methods (ee/slurm_client.SlurmClient) instead of an HTTP
+        client for `base_url` - submit() keeps the deck guard and batch fan-out either way."""
+        self._client = client or PeriLabApiClient(base_url)
         self.shares_local_filesystem = shares_local_filesystem
 
     def client(self) -> PeriLabApiClient:
@@ -139,11 +147,143 @@ def _external_perilab_url() -> str:
         return instance_setting(db, "external_perilab_url")
 
 
-def get_solver_backend() -> SolverBackend:
-    if solver_backend_kind == "external":
-        external_perilab_url = _external_perilab_url()
-        if not external_perilab_url:
-            log.warning("SOLVER_BACKEND=external but EXTERNAL_PERILAB_URL is not set; falling back to local")
-            return PeriLabSolverBackend(local_perilab_api_url, shares_local_filesystem=True)
-        return PeriLabSolverBackend(external_perilab_url, shares_local_filesystem=False)
+#: A running external job is re-synced at most this often, however often the result views poll.
+EXTERNAL_REFRESH_SECONDS = 30
+
+
+def result_cache_dir(job_id: str) -> str:
+    """Local copy of an external run's output (the local solver writes straight to simulations/<job_id>/)."""
+    return os.path.join(FileHandler.get_local_simulation_path(), "_external", safe_segment(job_id))
+
+
+def _state_path(job_id: str) -> str:
+    # Next to the folder, not in it, so it never ends up in the result zip.
+    return result_cache_dir(job_id) + ".json"
+
+
+def fetch_external_results(
+    client: PeriLabApiClient,
+    job_id: str,
+    finished: bool,
+    folder: str | None = None,
+    state_path: str | None = None,
+    keep=None,
+) -> str:
+    """Mirrors an external PeriLab job's files into result_cache_dir (or `folder`), so the results endpoints can read
+    them like a local run's. Keeps traffic down: a finished run is synced once and then served from disk, a running
+    one at most every EXTERNAL_REFRESH_SECONDS, and a file whose ETag hasn't changed is never downloaded again.
+    `keep(name)` filters which files are mirrored."""
+    folder = folder or result_cache_dir(job_id)
+    state_path = state_path or _state_path(job_id)
+    try:
+        with open(state_path) as file:
+            state = json.load(file)
+    except (OSError, json.JSONDecodeError):
+        state = {"versions": {}, "fetched_at": 0, "complete": False}
+    if state["complete"] or (not finished and time.time() - state["fetched_at"] < EXTERNAL_REFRESH_SECONDS):
+        return folder
+
+    root = os.path.realpath(folder)
+    versions = state["versions"]
+    for name in client.list_files(job_id):
+        if keep is not None and not keep(name):
+            continue
+        dest = os.path.realpath(os.path.join(folder, name))
+        if not dest.startswith(root + os.sep):  # the external server is not trusted with our filesystem
+            log.warning("Skipping result file outside the job folder: %s", name)
+            continue
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        known = versions.get(name) if os.path.exists(dest) else None
+        versions[name] = client.download_file(job_id, name, dest, known_version=known)
+    state.update(fetched_at=time.time(), complete=finished)
+    os.makedirs(os.path.dirname(folder), exist_ok=True)
+    with open(state_path, "w") as file:
+        json.dump(state, file)
+    return folder
+
+
+def drop_result_cache(job_id: str) -> None:
+    shutil.rmtree(result_cache_dir(job_id), ignore_errors=True)
+    if os.path.exists(_state_path(job_id)):
+        os.remove(_state_path(job_id))
+
+
+def run_result_dir(run_id: str) -> str:
+    """One folder per batch run (deviation samples), holding every job's output side by side - the layout analyses
+    expect (`<model>_<output>_<n>.csv` next to `<model>_deviations.json`)."""
+    return os.path.join(FileHandler.get_local_simulation_path(), "_runs", safe_segment(run_id))
+
+
+def collect_batch_results(backend: SolverBackend, run_id: str, job_ids: list[str], variants: list[str], finished: bool):
+    """Merges the jobs of a batch run into run_result_dir. Output names are unique per variant ("_<n>" suffix) and the
+    shared inputs (mesh, deviations JSON) are identical in every job, so the first copy of a name wins. Local jobs are
+    symlinked from the shared volume; external ones are downloaded, but only the default deck's ("-1") Exodus file:
+    one per sample would be ~20 MB each. ponytail: sample Exodus files can't be viewed then - fetch on demand if
+    needed."""
+    folder = run_result_dir(run_id)
+    os.makedirs(folder, exist_ok=True)
+    for job_id, variant in zip(job_ids, variants):
+        if backend.shares_local_filesystem:
+            source = os.path.join(FileHandler.get_local_simulation_path(), safe_segment(job_id))
+            for name in os.listdir(source) if os.path.isdir(source) else []:
+                link = os.path.join(folder, name)
+                if not os.path.lexists(link):
+                    os.symlink(os.path.relpath(os.path.join(source, name), folder), link)
+        else:
+            state_path = f"{folder}.{job_id}.json"
+            try:
+                with open(state_path) as file:
+                    owned = set(json.load(file)["versions"])
+            except (OSError, json.JSONDecodeError, KeyError):
+                owned = set()
+
+            def keep(name, owned=owned, variant=variant):
+                if variant != "-1" and name.endswith(".e"):
+                    return False
+                # A shared input another job already brought along isn't downloaded again.
+                return name in owned or not os.path.exists(os.path.join(folder, name))
+
+            fetch_external_results(backend.client(), job_id, finished, folder, state_path, keep)
+    return folder
+
+
+def drop_run_results(run_id: str) -> None:
+    folder = run_result_dir(run_id)
+    shutil.rmtree(folder, ignore_errors=True)
+    parent = os.path.dirname(folder)
+    for name in os.listdir(parent) if os.path.isdir(parent) else []:
+        if name.startswith(os.path.basename(folder) + ".") and name.endswith(".json"):
+            os.remove(os.path.join(parent, name))
+
+
+def external_available() -> bool:
+    return bool(_external_perilab_url())
+
+
+def default_solver() -> str:
+    """What the frontend preselects: SOLVER_BACKEND, if that server is usable."""
+    return "external" if solver_backend_kind == "external" and external_available() else "local"
+
+
+#: Solvers contributed by optional modules, e.g. "cluster" from ee/cluster.py (core must not import ee/). A factory
+#: gets the run owner's user id and raises HTTPException when it can't serve them (no profile, not licensed, ...).
+_registered: dict[str, Callable[[str | None], SolverBackend]] = {}
+
+
+def register_solver(name: str, factory: Callable[[str | None], SolverBackend]) -> None:
+    _registered[name] = factory
+
+
+def get_solver_backend(solver: str | None = None, user_id: str | None = None) -> SolverBackend:
+    """The PeriLab API a run talks to. Each run stores the server it was submitted to
+    (JobQueueEntry.solver) and passes it here with the run owner's id; None means the default (SOLVER_BACKEND)."""
+    if solver in _registered:
+        return _registered[solver](user_id)
+    if solver not in (None, "local", "external"):
+        raise HTTPException(status_code=400, detail=f"Solver '{solver}' is not available on this instance.")
+    if (solver or default_solver()) == "external":
+        url = _external_perilab_url()
+        if url:
+            return PeriLabSolverBackend(url, shares_local_filesystem=False)
+        log.warning("External PeriLab requested but EXTERNAL_PERILAB_URL is not set; falling back to local")
     return PeriLabSolverBackend(local_perilab_api_url, shares_local_filesystem=True)

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import FileResponse, JSONResponse, Response
 
 from ..db import base as db_base
-from ..db.models import JobQueueEntry
+from ..db.models import JOB_QUEUED, JOB_RUNNING, JobQueueEntry
 from ..support.base_models import AnalysisRequest, RunSummary
 from ..support.db_auth import resolve_user
 from ..support.file_handler import FileHandler, safe_segment
@@ -23,7 +23,7 @@ from ..support.model import loader
 from ..support.model.model_api import AnalysisContext
 from ..support.model.point_cloud import valves_to_dict
 from ..support.results.summary import summarize
-from ..support.solver_backend import get_solver_backend
+from ..support.solver_backend import collect_batch_results, fetch_external_results, get_solver_backend
 from .jobs import _can_view_entry, _latest_entry
 
 matplotlib.use("Agg")  # analyses render in worker threads; never an interactive backend
@@ -33,15 +33,15 @@ router = APIRouter(prefix="/results", tags=["Results Methods"])
 
 
 def _result_folder(request: Request, model_name: str, model_folder_name: str, run_id: Optional[str]) -> str:
-    """PeriLab writes a job's output to simulations/<perilab_job_id>/. That
-    folder is only readable here when the solver runs locally (shared volume);
-    `run_id` picks the run, else the folder's latest run is used."""
+    """The folder holding a run's output: simulations/<perilab_job_id>/ for the local solver (shared volume), a
+    downloaded copy for an external one (solver_backend.fetch_external_results). `run_id` picks the run, else the
+    folder's latest run is used."""
 
     def not_found(detail: str):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=detail)
 
-    if db_base.SessionLocal is None or not get_solver_backend().shares_local_filesystem:
-        raise not_found("Results are only available when PeriLab runs locally.")
+    if db_base.SessionLocal is None:
+        raise not_found("Results need a database to find the run.")
     with db_base.SessionLocal() as db:
         identity = resolve_user(request, db)
         if identity.user is None:
@@ -53,9 +53,24 @@ def _result_folder(request: Request, model_name: str, model_folder_name: str, ru
         else:
             entry = _latest_entry(db, identity.user.id, model_name, model_folder_name)
         job_ids = perilab_job_ids(entry) if entry else []
-    if not job_ids:
-        raise not_found("No run found for this model.")
-    job_folder = os.path.join(FileHandler.get_local_simulation_path(), job_ids[0])
+        if not job_ids:
+            raise not_found("No run found for this model.")
+        backend = get_solver_backend(entry.solver, entry.user_id)
+        if len(job_ids) > 1:
+            # A batch (deviation samples): every job's output merged into one folder for the analyses.
+            if not backend.shares_local_filesystem:
+                sync_status(db, entry)
+            finished = entry.status not in (JOB_QUEUED, JOB_RUNNING)
+            variants = (entry.job_ids or "-1").split(",")
+            job_folder = collect_batch_results(backend, entry.id, job_ids, variants, finished)
+        elif backend.shares_local_filesystem:
+            job_folder = os.path.join(FileHandler.get_local_simulation_path(), job_ids[0])
+        else:
+            # ponytail: a running external job is re-downloaded on every call; add per-file size/mtime checks if
+            # live result views of big external runs get slow.
+            sync_status(db, entry)
+            finished = entry.status not in (JOB_QUEUED, JOB_RUNNING)
+            job_folder = fetch_external_results(backend.client(), job_ids[0], finished)
     if not os.path.isdir(job_folder):
         raise not_found("Results can not be found, maybe they are not generated yet.")
     return job_folder
@@ -63,7 +78,8 @@ def _result_folder(request: Request, model_name: str, model_folder_name: str, ru
 
 @router.post(
     "/analysis",
-    operation_id="run_analysis",
+    operation_id="render_perihub_analysis",
+    openapi_extra={"x-las-async": False},
     response_class=Response,
     responses={200: {"content": {"image/png": {}}, "description": "The analysis image"}},
     dependencies=[Depends(require_non_guest)],
@@ -176,12 +192,15 @@ def get_plot(
     return JSONResponse(content=data)
 
 
-@router.get("/summary", operation_id="get_run_summary", response_model=RunSummary)
+@router.get(
+    "/summary", operation_id="get_perihub_run_summary", response_model=RunSummary, openapi_extra={"x-las-async": False}
+)
 def get_run_summary(run_id: str, request: Request = "") -> RunSummary:
-    """Compact digest of a run's results - call this once get_run reports `results: true`. Per Exodus output: the
-    last written step, its time, min/max of every point variable (vectors also as magnitude) and the global
-    variables; per CSV output: final/min/max of every column; plus the analyses run_analysis can render. While
-    a run is still active this reflects the output written so far (see `status`). Only available when PeriLab
+    """Compact digest of a run's results - call this once get_perihub_run reports `results: true`. Per Exodus output:
+    the last written step, its time, min/max of every point variable (vectors also as magnitude) and the global
+    variables; per CSV output: final/min/max of every column; plus the analyses render_perihub_analysis can render
+    and the result `files` get_perihub_result_file downloads.
+    While a run is still active this reflects the output written so far (see `status`). Only available when PeriLab
     runs locally."""
     result_dir = _result_folder(request, "", "", run_id)
     with db_base.SessionLocal() as db:
@@ -193,7 +212,31 @@ def get_run_summary(run_id: str, request: Request = "") -> RunSummary:
         analyses = list(loader.load_analyses(model_name))
     except LookupError:
         analyses = []
-    return RunSummary(run_id=run_id, status=run_status, outputs=outputs, csv=csv_outputs, analyses=analyses)
+    files = sorted(name for name in os.listdir(result_dir) if os.path.isfile(os.path.join(result_dir, name)))
+    return RunSummary(
+        run_id=run_id, status=run_status, outputs=outputs, csv=csv_outputs, analyses=analyses, files=files
+    )
+
+
+@router.get(
+    "/{run_id}/files/{filename}",
+    operation_id="get_perihub_result_file",
+    response_class=FileResponse,
+    responses={
+        200: {
+            "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+            "description": "The file's bytes",
+        }
+    },
+    openapi_extra={"x-las-async": False},
+)
+def get_result_file(run_id: str, filename: str, request: Request = ""):
+    """Download one result file of a run, e.g. its Exodus output `Dogbone_Output1.e`, as raw bytes. `filename` is
+    one of get_perihub_run_summary's `files` (with its extension). 404 if the run has no such file (yet)."""
+    path = os.path.join(_result_folder(request, "", "", run_id), safe_segment(filename))
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"The run has no result file {filename}")
+    return FileResponse(path, media_type="application/octet-stream", filename=filename)
 
 
 @router.get("/download", operation_id="get_results")
