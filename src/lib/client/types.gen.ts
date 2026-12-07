@@ -414,6 +414,7 @@ export type InterBlock = {
 export type Job = {
     verbose: boolean;
     tasks?: number | null;
+    threads?: number | null;
 };
 
 export type LibraryItemIn = {

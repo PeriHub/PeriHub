@@ -86,6 +86,7 @@ def submit_job(
     node_count: int | None = None,
     solver_args: str = "",
     num_procs: int = 1,
+    num_threads: int = 1,
     job_ids: str = "-1",
     solver: str = "local",
 ) -> JobQueueEntry:
@@ -124,6 +125,7 @@ def submit_job(
             remotepath,
             args=solver_args,
             num_procs=num_procs,
+            num_threads=num_threads,
             job_ids=job_ids,
         )
     except Exception as exc:  # noqa: BLE001 - record the failure, then let it propagate

@@ -146,6 +146,7 @@ class PeriLabApiClient:
         args: str = "",
         num_procs: int = 1,
         user_id: Optional[str] = None,
+        num_threads: int = 1,
     ) -> str:
         """POSTs the YAML input deck plus any mesh/auxiliary files to
         /jobs, matching Body_submit_job_jobs_post exactly. Returns the new
@@ -177,6 +178,8 @@ class PeriLabApiClient:
                 files.append(("extra_files", (os.path.basename(extra_path), fh)))
 
             data = {"args": args, "num_procs": str(num_procs)}
+            if num_threads > 1:  # sent only when asked for: PeriLab APIs before 3.0.0 have no num_threads
+                data["num_threads"] = str(num_threads)
             if user_id is not None:
                 data["user_id"] = user_id
 

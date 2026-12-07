@@ -82,6 +82,14 @@ def test_boundary_condition_node_sets_and_steps():
     assert _writer(data).boundary_conditions(False)["BC_1"]["Node Set"] == "Node Set 7"
 
 
+def test_elastic_boundary_condition_value_is_a_number():
+    data = _data()
+    data.boundaryConditions.conditions[0].params.update({"Type": "Elastic", "Value": "1e3"})
+    assert _writer(data).boundary_conditions(False)["BC_1"]["Value"] == 1000.0
+    data.boundaryConditions.conditions[0].params["Value"] = "1000*t"  # not a stiffness: left for PeriLab to report
+    assert _writer(data).boundary_conditions(False)["BC_1"]["Value"] == "1000*t"
+
+
 def test_discretization_mesh_node_sets_and_bond_filters():
     data = _data()
     disc = _writer(data).discretization()

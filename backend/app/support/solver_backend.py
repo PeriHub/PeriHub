@@ -59,6 +59,7 @@ class SolverBackend:
         remotepath: str,
         args: str = "",
         num_procs: int = 1,
+        num_threads: int = 1,
         job_ids: str = "-1",
     ) -> str:
         """Submits the model already written to `remotepath` (see
@@ -94,6 +95,7 @@ class PeriLabSolverBackend(SolverBackend):
         remotepath: str,
         args: str = "",
         num_procs: int = 1,
+        num_threads: int = 1,
         job_ids: str = "-1",
     ) -> str:
         del username  # folder identity only, not needed once files live under remotepath
@@ -125,6 +127,7 @@ class PeriLabSolverBackend(SolverBackend):
                 extra_file_paths=extra_files,
                 args=args,
                 num_procs=num_procs,
+                num_threads=num_threads,
             )
             job_ids_submitted.append(job_id)
 

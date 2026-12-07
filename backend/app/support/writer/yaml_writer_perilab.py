@@ -126,6 +126,13 @@ class YAMLcreatorPeriLab:
         data = {}
         for cond in self.data.boundaryConditions.conditions:
             bc = _clean(cond.params)
+            # The UI edits Value as text (an expression of x, y, z, t), but an Elastic BC's Value is a stiffness
+            # PeriLab only accepts as a number.
+            if bc.get("Type") == "Elastic" and isinstance(bc.get("Value"), str):
+                try:
+                    bc["Value"] = float(bc["Value"])
+                except ValueError:
+                    pass  # not a number: PeriLab reports it
             node_set = cond.nodeSet or self.node_set_ids.index(cond.blockId) + 1
             bc["Node Set"] = f"Node Set {node_set}"
             if multistep and cond.stepId:

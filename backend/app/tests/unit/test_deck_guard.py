@@ -8,7 +8,13 @@ import pytest
 import yaml
 from fastapi import HTTPException
 
-from backend.app.support.deck_guard import EXPRESSION_KEYS, EXPRESSION_MAPPINGS, check_input_deck, is_safe_expression
+from backend.app.support.deck_guard import (
+    EXPRESSION_KEYS,
+    EXPRESSION_MAPPINGS,
+    FILE_KEYS,
+    check_input_deck,
+    is_safe_expression,
+)
 
 SAFE = [
     "0",
@@ -72,6 +78,8 @@ def _deck(tmp_path, peri):
         {"Models": {"Material Models": {"m": {"Material Model": "Correspondence UMAT", "File": "../other/umat.so"}}}},
         {"Models": {"Thermal Models": {"t": {"Thermal Model": "HETVAL", "File": "/tmp/hetval.so"}}}},
         {"Discretization": {"Input External Topology": {"File": "/etc/passwd"}}},
+        {"Models": {"Material Models": {"m": {"Young's Modulus": "/etc/passwd"}}}},
+        {"Models": {"Damage Models": {"d": {"Critical Value": "../other/table.txt"}}}},
     ],
 )
 def test_check_input_deck_rejects(tmp_path, peri):
@@ -91,6 +99,11 @@ def test_check_input_deck_accepts_generated_deck(tmp_path):
 
 def test_check_input_deck_accepts_umat_in_job_folder(tmp_path):
     peri = {"Models": {"Material Models": {"m": {"Material Model": "Correspondence UMAT", "File": "umat.so"}}}}
+    check_input_deck(_deck(tmp_path, peri))
+
+
+def test_check_input_deck_accepts_data_file_in_job_folder(tmp_path):
+    peri = {"Models": {"Material Models": {"m": {"Young's Modulus": "modulus.csv", "Poisson's Ratio": 0.3}}}}
     check_input_deck(_deck(tmp_path, peri))
 
 
@@ -117,3 +130,23 @@ def test_deck_guard_covers_every_key_perilab_evaluates():
     found = _evaluated_keys(json.loads(PERILAB_SCHEMA.read_text()), set())
     assert found, "schema.json has no x-perilab-eval markers - regenerate it with a PeriLab that emits them"
     assert found <= EXPRESSION_KEYS | EXPRESSION_MAPPINGS, found - (EXPRESSION_KEYS | EXPRESSION_MAPPINGS)
+
+
+def _data_file_keys(node, found):
+    """Every property name that may be a "data file path" (a table PeriLab reads from the job folder)."""
+    if isinstance(node, dict):
+        for key, child in (node.get("properties") or {}).items():
+            options = child.get("oneOf", []) if isinstance(child, dict) else []
+            if any(isinstance(o, dict) and o.get("description") == "data file path" for o in options):
+                found.add(key)
+        for child in node.values():
+            _data_file_keys(child, found)
+    elif isinstance(node, list):
+        for child in node:
+            _data_file_keys(child, found)
+    return found
+
+
+def test_deck_guard_covers_every_data_file_key():
+    found = _data_file_keys(json.loads(PERILAB_SCHEMA.read_text()), set())
+    assert found <= FILE_KEYS, found - FILE_KEYS

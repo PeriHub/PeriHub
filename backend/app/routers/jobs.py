@@ -344,6 +344,7 @@ async def run_model(
             detail="The PeriLab API is not online. Please try again later.",
         )
     num_procs = 1 if db_user.role == "guest" else (model_data.job.tasks or 1)
+    num_threads = 1 if db_user.role == "guest" else (model_data.job.threads or 1)
     # Refuse up front rather than record a run that PeriLab can only fail.
     if num_procs > 1 and not client.mpi_available():
         raise HTTPException(
@@ -364,6 +365,7 @@ async def run_model(
             remotepath,
             solver_args=args,
             num_procs=num_procs,
+            num_threads=num_threads,
             job_ids=job_ids,
             solver=solver,
         )

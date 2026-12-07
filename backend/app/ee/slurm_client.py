@@ -31,9 +31,11 @@ DEFAULT_TEMPLATE = """#!/bin/bash
 #SBATCH --account={{account}}
 {{partition_line}}
 #SBATCH --ntasks={{num_procs}}
+#SBATCH --cpus-per-task={{num_threads}}
 #SBATCH --time={{time_limit}}
 #SBATCH --output=perilab.log
 cd {{job_dir}}
+export JULIA_NUM_THREADS={{num_threads}}
 srun julia --project={{perilab_path}} \\
   -e 'using PeriLab; delete!(ENV, "OPAL_PREFIX"); PeriLab.main(["{{deck}}", "-s"]); exit()'
 echo $? > exit_code
@@ -285,6 +287,7 @@ class SlurmClient:
         args: str = "",
         num_procs: int = 1,
         user_id: Optional[str] = None,
+        num_threads: int = 1,
     ) -> str:
         del args, user_id  # the template decides PeriLab's flags
         job_id = uuid.uuid4().hex
@@ -300,6 +303,7 @@ class SlurmClient:
                 "account": p.account,
                 "partition_line": f"#SBATCH --partition={p.partition}" if p.partition else "",
                 "num_procs": str(num_procs),
+                "num_threads": str(num_threads),
                 "time_limit": p.time_limit,
                 "job_dir": job_dir,
                 "perilab_path": self._expand(p.perilab_path),

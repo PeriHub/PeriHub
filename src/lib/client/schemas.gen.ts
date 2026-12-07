@@ -962,9 +962,11 @@ export const $ClusterProfileOut = {
 #SBATCH --account={{account}}
 {{partition_line}}
 #SBATCH --ntasks={{num_procs}}
+#SBATCH --cpus-per-task={{num_threads}}
 #SBATCH --time={{time_limit}}
 #SBATCH --output=perilab.log
 cd {{job_dir}}
+export JULIA_NUM_THREADS={{num_threads}}
 srun julia --project={{perilab_path}} \
   -e 'using PeriLab; delete!(ENV, "OPAL_PREFIX"); PeriLab.main(["{{deck}}", "-s"]); exit()'
 echo $? > exit_code
@@ -1628,6 +1630,19 @@ export const $Job = {
                 }
             ],
             title: 'Tasks',
+            default: 1
+        },
+        threads: {
+            anyOf: [
+                {
+                    type: 'integer',
+                    minimum: 1
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Threads',
             default: 1
         }
     },

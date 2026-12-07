@@ -322,16 +322,50 @@
               "type": "object"
             },
             "Horizon Mesh Scaling X": {
-              "description": "Factor on the horizon in x for the neighbor search, for elliptic neighborhoods",
+              "description": "Scales the x coordinates in the neighbor search, so the horizon in x is Horizon / factor (elliptic neighborhood). Only correspondence materials stay isotropic with it",
               "type": "number"
             },
             "Horizon Mesh Scaling Y": {
-              "description": "Factor on the horizon in y for the neighbor search, for elliptic neighborhoods",
+              "description": "Scales the y coordinates in the neighbor search, so the horizon in y is Horizon / factor (elliptic neighborhood). Only correspondence materials stay isotropic with it",
               "type": "number"
             },
             "Horizon Mesh Scaling Z": {
-              "description": "Factor on the horizon in z for the neighbor search, for elliptic neighborhoods",
+              "description": "Scales the z coordinates in the neighbor search, so the horizon in z is Horizon / factor (elliptic neighborhood). Only correspondence materials stay isotropic with it",
               "type": "number"
+            },
+            "Rotational Symmetry": {
+              "additionalProperties": false,
+              "description": "The mesh is one slice of a rotationally symmetric part; PeriLab adds rotated images of the slice as neighbours (ghost nodes), so the slice behaves like the whole part (3D, serial, no damage, contact or FEM)",
+              "properties": {
+                "Axis": {
+                  "description": "Axis of the rotation",
+                  "enum": ["x", "y", "z"],
+                  "type": "string"
+                },
+                "Axis Origin X": {
+                  "default": 0.0,
+                  "description": "x coordinate of a point on the axis; quantity: length (in your consistent unit system)",
+                  "type": "number"
+                },
+                "Axis Origin Y": {
+                  "default": 0.0,
+                  "description": "y coordinate of a point on the axis; quantity: length (in your consistent unit system)",
+                  "type": "number"
+                },
+                "Axis Origin Z": {
+                  "default": 0.0,
+                  "description": "z coordinate of a point on the axis; quantity: length (in your consistent unit system)",
+                  "type": "number"
+                },
+                "Sector Angle": {
+                  "description": "Angle of the slice in rad (nodes between 0 and this angle about the axis); 2π / Sector Angle must be an integer",
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                "Globals": { "type": "object" }
+              },
+              "required": ["Axis", "Sector Angle"],
+              "type": "object"
             },
             "Distribution Type": {
               "description": "How nodes are split across MPI ranks: \"Coordinate based\" (default, compact parts by recursive coordinate bisection), \"Neighbor based\" and \"Node based\" (in node number order), or any other value for an even split by node number",
@@ -631,9 +665,11 @@
                           "type": "string"
                         },
                         "Young's Modulus": {
-                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                          "minimum": 0.0,
-                          "type": "number",
+                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                          "oneOf": [
+                            { "minimum": 0.0, "type": "number" },
+                            { "description": "data file path", "type": "string" }
+                          ],
                           "x-perilab-when": {
                             "Symmetry": [
                               "isotropic",
@@ -1064,6 +1100,13 @@
                         "Zero Energy Control": {
                           "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                           "type": "string"
+                        },
+                        "Detach Damage": {
+                          "default": 1.0,
+                          "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
                         },
                         "Bond Associated": {
                           "default": false,
@@ -1163,9 +1206,11 @@
                           "type": "string"
                         },
                         "Young's Modulus": {
-                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                          "minimum": 0.0,
-                          "type": "number",
+                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                          "oneOf": [
+                            { "minimum": 0.0, "type": "number" },
+                            { "description": "data file path", "type": "string" }
+                          ],
                           "x-perilab-when": {
                             "Symmetry": [
                               "isotropic",
@@ -1596,6 +1641,13 @@
                         "Zero Energy Control": {
                           "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                           "type": "string"
+                        },
+                        "Detach Damage": {
+                          "default": 1.0,
+                          "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
                         },
                         "Bond Associated": {
                           "default": false,
@@ -1696,9 +1748,11 @@
                           "type": "string"
                         },
                         "Young's Modulus": {
-                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                          "minimum": 0.0,
-                          "type": "number",
+                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                          "oneOf": [
+                            { "minimum": 0.0, "type": "number" },
+                            { "description": "data file path", "type": "string" }
+                          ],
                           "x-perilab-when": {
                             "Symmetry": [
                               "isotropic",
@@ -2129,6 +2183,13 @@
                         "Zero Energy Control": {
                           "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                           "type": "string"
+                        },
+                        "Detach Damage": {
+                          "default": 1.0,
+                          "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
                         },
                         "Bond Associated": {
                           "default": false,
@@ -2236,9 +2297,11 @@
                           "type": "string"
                         },
                         "Young's Modulus": {
-                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                          "minimum": 0.0,
-                          "type": "number",
+                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                          "oneOf": [
+                            { "minimum": 0.0, "type": "number" },
+                            { "description": "data file path", "type": "string" }
+                          ],
                           "x-perilab-when": {
                             "Symmetry": [
                               "isotropic",
@@ -2669,6 +2732,13 @@
                         "Zero Energy Control": {
                           "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                           "type": "string"
+                        },
+                        "Detach Damage": {
+                          "default": 1.0,
+                          "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
                         },
                         "Bond Associated": {
                           "default": false,
@@ -2793,9 +2863,11 @@
                           "type": "string"
                         },
                         "Young's Modulus": {
-                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                          "minimum": 0.0,
-                          "type": "number",
+                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                          "oneOf": [
+                            { "minimum": 0.0, "type": "number" },
+                            { "description": "data file path", "type": "string" }
+                          ],
                           "x-perilab-when": {
                             "Symmetry": [
                               "isotropic",
@@ -3226,6 +3298,13 @@
                         "Zero Energy Control": {
                           "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                           "type": "string"
+                        },
+                        "Detach Damage": {
+                          "default": 1.0,
+                          "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
                         },
                         "Bond Associated": {
                           "default": false,
@@ -3346,9 +3425,11 @@
                           "type": "string"
                         },
                         "Young's Modulus": {
-                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                          "minimum": 0.0,
-                          "type": "number",
+                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                          "oneOf": [
+                            { "minimum": 0.0, "type": "number" },
+                            { "description": "data file path", "type": "string" }
+                          ],
                           "x-perilab-when": {
                             "Symmetry": [
                               "isotropic",
@@ -3779,6 +3860,13 @@
                         "Zero Energy Control": {
                           "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                           "type": "string"
+                        },
+                        "Detach Damage": {
+                          "default": 1.0,
+                          "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
                         },
                         "Bond Associated": {
                           "default": false,
@@ -3878,9 +3966,11 @@
                           "type": "string"
                         },
                         "Young's Modulus": {
-                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                          "minimum": 0.0,
-                          "type": "number",
+                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                          "oneOf": [
+                            { "minimum": 0.0, "type": "number" },
+                            { "description": "data file path", "type": "string" }
+                          ],
                           "x-perilab-when": {
                             "Symmetry": [
                               "isotropic",
@@ -4311,6 +4401,13 @@
                         "Zero Energy Control": {
                           "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                           "type": "string"
+                        },
+                        "Detach Damage": {
+                          "default": 1.0,
+                          "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
                         },
                         "Bond Associated": {
                           "default": false,
@@ -4416,9 +4513,11 @@
                           "type": "string"
                         },
                         "Young's Modulus": {
-                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                          "minimum": 0.0,
-                          "type": "number",
+                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                          "oneOf": [
+                            { "minimum": 0.0, "type": "number" },
+                            { "description": "data file path", "type": "string" }
+                          ],
                           "x-perilab-when": {
                             "Symmetry": [
                               "isotropic",
@@ -4849,6 +4948,13 @@
                         "Zero Energy Control": {
                           "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                           "type": "string"
+                        },
+                        "Detach Damage": {
+                          "default": 1.0,
+                          "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
                         },
                         "Bond Associated": {
                           "default": false,
@@ -4948,9 +5054,11 @@
                           "type": "string"
                         },
                         "Young's Modulus": {
-                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                          "minimum": 0.0,
-                          "type": "number",
+                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                          "oneOf": [
+                            { "minimum": 0.0, "type": "number" },
+                            { "description": "data file path", "type": "string" }
+                          ],
                           "x-perilab-when": {
                             "Symmetry": [
                               "isotropic",
@@ -5381,6 +5489,13 @@
                         "Zero Energy Control": {
                           "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                           "type": "string"
+                        },
+                        "Detach Damage": {
+                          "default": 1.0,
+                          "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
                         },
                         "Bond Associated": {
                           "default": false,
@@ -5481,9 +5596,11 @@
                           "type": "string"
                         },
                         "Young's Modulus": {
-                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                          "minimum": 0.0,
-                          "type": "number",
+                          "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                          "oneOf": [
+                            { "minimum": 0.0, "type": "number" },
+                            { "description": "data file path", "type": "string" }
+                          ],
                           "x-perilab-when": {
                             "Symmetry": [
                               "isotropic",
@@ -5915,6 +6032,13 @@
                           "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                           "type": "string"
                         },
+                        "Detach Damage": {
+                          "default": 1.0,
+                          "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
                         "Bond Associated": {
                           "default": false,
                           "description": "Uses the bond-associated correspondence formulation, which evaluates the deformation gradient per bond instead of per node",
@@ -6008,9 +6132,11 @@
                     "type": "string"
                   },
                   "Young's Modulus": {
-                    "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; quantity: stress (in your consistent unit system)",
-                    "minimum": 0.0,
-                    "type": "number",
+                    "description": "Young's modulus (https://en.wikipedia.org/wiki/Young%27s_modulus), isotropic elastic constant; give two of Young's modulus, Poisson's ratio, bulk modulus and shear modulus, the others are computed (bond-based models fix Poisson's ratio and need one of the others); a text mesh column (e.g. Bulk_Modulus) gives it per node; a data file gives it as a table over a node field (e.g. Crystallinity), evaluated per node at the start of every solver step and written to the output field Young's Modulus; quantity: stress (in your consistent unit system)",
+                    "oneOf": [
+                      { "minimum": 0.0, "type": "number" },
+                      { "description": "data file path", "type": "string" }
+                    ],
                     "x-perilab-when": {
                       "Symmetry": ["isotropic", "isotropic plane stress", "isotropic plane strain"]
                     }
@@ -6426,6 +6552,13 @@
                     "description": "Stabilization against zero-energy modes of correspondence materials, e.g. \"Global\"",
                     "type": "string"
                   },
+                  "Detach Damage": {
+                    "default": 1.0,
+                    "description": "Correspondence materials: nodes whose damage index (broken bond volume fraction) is at least this value get an inverse shape tensor of zero, so they carry no correspondence and zero energy forces and move as detached fragments; 1 switches it off. For strongly anisotropic bond criteria that break whole bond directions, where the few remaining bonds no longer determine the deformation gradient. Keep it off for additive manufacturing: inactive neighbors count as broken bonds, so freshly activated nodes would be detached at once",
+                    "maximum": 1.0,
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
                   "Bond Associated": {
                     "default": false,
                     "description": "Uses the bond-associated correspondence formulation, which evaluates the deformation gradient per bond instead of per node",
@@ -6593,6 +6726,29 @@
                               "description": "Critical bond energy for the bond share along the material z axis (3D); the y value if not given",
                               "type": "number"
                             },
+                            "Bond Criterion": {
+                              "default": "Axis",
+                              "description": "How a bond fails: Axis (each material axis fails on its own, the bond keeps the share of the intact axes), Axis Force (Axis, and the bond fails completely if a failed axis has a weight >= 0.5), Directional (the bond fails as a whole at the critical value interpolated for its direction), Axis Stretch and Directional Stretch (the same with critical stretches as critical values)",
+                              "enum": [
+                                "Axis",
+                                "Axis Force",
+                                "Directional",
+                                "Axis Stretch",
+                                "Directional Stretch"
+                              ],
+                              "type": "string"
+                            },
+                            "Force Filter": {
+                              "default": true,
+                              "description": "Axis Force only: a failed axis removes the bond force component along it (correspondence models)",
+                              "type": "boolean"
+                            },
+                            "Exponent": {
+                              "default": 1.0,
+                              "description": "Exponent n of the directional interpolation of the critical values (Directional, Directional Stretch)",
+                              "minimum": 0.0,
+                              "type": "number"
+                            },
                             "Globals": { "type": "object" }
                           },
                           "required": ["Critical Value X", "Critical Value Y"],
@@ -6608,7 +6764,7 @@
                               "type": "number"
                             },
                             "Damping coefficient": {
-                              "description": "Strength of the damping; 0 switches it off",
+                              "description": "Dimensionless strength of the damping; the stable range shrinks with the time step (checked in the first step); 0 switches it off",
                               "minimum": 0.0,
                               "type": "number"
                             },
@@ -6616,6 +6772,11 @@
                           },
                           "required": ["Damping coefficient", "Representative Young's modulus"],
                           "type": "object"
+                        },
+                        "Interlayer Bonding": {
+                          "default": false,
+                          "description": "Scales the critical value of every bond by its Bonding Degree (Critical Stretch: B, Energy Release: B²); needs the Interlayer Bonding thermal model in an earlier step",
+                          "type": "boolean"
                         }
                       }
                     }
@@ -6673,6 +6834,29 @@
                               "description": "Critical bond energy for the bond share along the material z axis (3D); the y value if not given",
                               "type": "number"
                             },
+                            "Bond Criterion": {
+                              "default": "Axis",
+                              "description": "How a bond fails: Axis (each material axis fails on its own, the bond keeps the share of the intact axes), Axis Force (Axis, and the bond fails completely if a failed axis has a weight >= 0.5), Directional (the bond fails as a whole at the critical value interpolated for its direction), Axis Stretch and Directional Stretch (the same with critical stretches as critical values)",
+                              "enum": [
+                                "Axis",
+                                "Axis Force",
+                                "Directional",
+                                "Axis Stretch",
+                                "Directional Stretch"
+                              ],
+                              "type": "string"
+                            },
+                            "Force Filter": {
+                              "default": true,
+                              "description": "Axis Force only: a failed axis removes the bond force component along it (correspondence models)",
+                              "type": "boolean"
+                            },
+                            "Exponent": {
+                              "default": 1.0,
+                              "description": "Exponent n of the directional interpolation of the critical values (Directional, Directional Stretch)",
+                              "minimum": 0.0,
+                              "type": "number"
+                            },
                             "Globals": { "type": "object" }
                           },
                           "required": ["Critical Value X", "Critical Value Y"],
@@ -6688,7 +6872,7 @@
                               "type": "number"
                             },
                             "Damping coefficient": {
-                              "description": "Strength of the damping; 0 switches it off",
+                              "description": "Dimensionless strength of the damping; the stable range shrinks with the time step (checked in the first step); 0 switches it off",
                               "minimum": 0.0,
                               "type": "number"
                             },
@@ -6696,6 +6880,11 @@
                           },
                           "required": ["Damping coefficient", "Representative Young's modulus"],
                           "type": "object"
+                        },
+                        "Interlayer Bonding": {
+                          "default": false,
+                          "description": "Scales the critical value of every bond by its Bonding Degree (Critical Stretch: B, Energy Release: B²); needs the Interlayer Bonding thermal model in an earlier step",
+                          "type": "boolean"
                         }
                       }
                     }
@@ -6745,6 +6934,29 @@
                               "description": "Critical bond energy for the bond share along the material z axis (3D); the y value if not given",
                               "type": "number"
                             },
+                            "Bond Criterion": {
+                              "default": "Axis",
+                              "description": "How a bond fails: Axis (each material axis fails on its own, the bond keeps the share of the intact axes), Axis Force (Axis, and the bond fails completely if a failed axis has a weight >= 0.5), Directional (the bond fails as a whole at the critical value interpolated for its direction), Axis Stretch and Directional Stretch (the same with critical stretches as critical values)",
+                              "enum": [
+                                "Axis",
+                                "Axis Force",
+                                "Directional",
+                                "Axis Stretch",
+                                "Directional Stretch"
+                              ],
+                              "type": "string"
+                            },
+                            "Force Filter": {
+                              "default": true,
+                              "description": "Axis Force only: a failed axis removes the bond force component along it (correspondence models)",
+                              "type": "boolean"
+                            },
+                            "Exponent": {
+                              "default": 1.0,
+                              "description": "Exponent n of the directional interpolation of the critical values (Directional, Directional Stretch)",
+                              "minimum": 0.0,
+                              "type": "number"
+                            },
                             "Globals": { "type": "object" }
                           },
                           "required": ["Critical Value X", "Critical Value Y"],
@@ -6760,7 +6972,7 @@
                               "type": "number"
                             },
                             "Damping coefficient": {
-                              "description": "Strength of the damping; 0 switches it off",
+                              "description": "Dimensionless strength of the damping; the stable range shrinks with the time step (checked in the first step); 0 switches it off",
                               "minimum": 0.0,
                               "type": "number"
                             },
@@ -6768,6 +6980,11 @@
                           },
                           "required": ["Damping coefficient", "Representative Young's modulus"],
                           "type": "object"
+                        },
+                        "Interlayer Bonding": {
+                          "default": false,
+                          "description": "Scales the critical value of every bond by its Bonding Degree (Critical Stretch: B, Energy Release: B²); needs the Interlayer Bonding thermal model in an earlier step",
+                          "type": "boolean"
                         }
                       }
                     }
@@ -6807,6 +7024,29 @@
                         "description": "Critical bond energy for the bond share along the material z axis (3D); the y value if not given",
                         "type": "number"
                       },
+                      "Bond Criterion": {
+                        "default": "Axis",
+                        "description": "How a bond fails: Axis (each material axis fails on its own, the bond keeps the share of the intact axes), Axis Force (Axis, and the bond fails completely if a failed axis has a weight >= 0.5), Directional (the bond fails as a whole at the critical value interpolated for its direction), Axis Stretch and Directional Stretch (the same with critical stretches as critical values)",
+                        "enum": [
+                          "Axis",
+                          "Axis Force",
+                          "Directional",
+                          "Axis Stretch",
+                          "Directional Stretch"
+                        ],
+                        "type": "string"
+                      },
+                      "Force Filter": {
+                        "default": true,
+                        "description": "Axis Force only: a failed axis removes the bond force component along it (correspondence models)",
+                        "type": "boolean"
+                      },
+                      "Exponent": {
+                        "default": 1.0,
+                        "description": "Exponent n of the directional interpolation of the critical values (Directional, Directional Stretch)",
+                        "minimum": 0.0,
+                        "type": "number"
+                      },
                       "Globals": { "type": "object" }
                     },
                     "required": ["Critical Value X", "Critical Value Y"],
@@ -6822,7 +7062,7 @@
                         "type": "number"
                       },
                       "Damping coefficient": {
-                        "description": "Strength of the damping; 0 switches it off",
+                        "description": "Dimensionless strength of the damping; the stable range shrinks with the time step (checked in the first step); 0 switches it off",
                         "minimum": 0.0,
                         "type": "number"
                       },
@@ -6830,6 +7070,11 @@
                     },
                     "required": ["Damping coefficient", "Representative Young's modulus"],
                     "type": "object"
+                  },
+                  "Interlayer Bonding": {
+                    "default": false,
+                    "description": "Scales the critical value of every bond by its Bonding Degree (Critical Stretch: B, Energy Release: B²); needs the Interlayer Bonding thermal model in an earlier step",
+                    "type": "boolean"
                   },
                   "Globals": { "type": "object" }
                 },
@@ -6850,7 +7095,7 @@
                       "patternProperties": { "^Property_\\d+$": { "type": "number" } },
                       "properties": {
                         "Thermal Model": {
-                          "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Thermal Expansion, Thermal Flow",
+                          "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Interlayer Bonding, STVD Flow, Thermal Expansion, Thermal Flow",
                           "type": "string"
                         },
                         "File": {
@@ -6888,7 +7133,7 @@
                       "description": "Heat exchange of surface nodes with the environment (convection) and with the build plate",
                       "properties": {
                         "Thermal Model": {
-                          "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Thermal Expansion, Thermal Flow",
+                          "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Interlayer Bonding, STVD Flow, Thermal Expansion, Thermal Flow",
                           "type": "string"
                         },
                         "Heat Transfer Coefficient": {
@@ -6948,13 +7193,300 @@
                     }
                   },
                   {
+                    "if": { "properties": { "Thermal Model": { "const": "Interlayer Bonding" } } },
+                    "then": {
+                      "additionalProperties": false,
+                      "description": "Crystallisation and interlayer bonding of printed thermoplastics",
+                      "properties": {
+                        "Thermal Model": {
+                          "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Interlayer Bonding, STVD Flow, Thermal Expansion, Thermal Flow",
+                          "type": "string"
+                        },
+                        "Healing Law": {
+                          "default": "None",
+                          "description": "Healing law, needs the section of the same name; None computes only the crystallisation (no bonding, no Layer field needed)",
+                          "enum": ["None", "Fit", "Reptation"],
+                          "type": "string"
+                        },
+                        "Glass Transition Temperature": {
+                          "description": "Below this temperature there is no healing and no crystallisation; quantity: temperature (in your consistent unit system)",
+                          "type": "number"
+                        },
+                        "Freeze Crystallinity": {
+                          "description": "Crystallinity above which the bond is frozen; needed with a Healing Law",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Crystallisation": {
+                          "additionalProperties": false,
+                          "description": "Crystallisation model",
+                          "properties": {
+                            "Maximum Crystallinity": {
+                              "description": "Crystallinity at complete crystallisation of both phases",
+                              "maximum": 1.0,
+                              "minimum": 0.0,
+                              "type": "number"
+                            },
+                            "Phase 1": {
+                              "additionalProperties": false,
+                              "description": "First crystalline phase",
+                              "properties": {
+                                "Weight": {
+                                  "description": "Share of this phase in the crystallinity",
+                                  "maximum": 1.0,
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "Exponent": {
+                                  "description": "Avrami exponent n, > 0",
+                                  "type": "number"
+                                },
+                                "C1": {
+                                  "description": "Rate constant factor",
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "C2": {
+                                  "description": "Rate constant, mobility term (WLF-like)",
+                                  "type": "number"
+                                },
+                                "C3": {
+                                  "description": "Rate constant, nucleation term",
+                                  "type": "number"
+                                },
+                                "T Add": {
+                                  "description": "Offset added to T - Tg in the mobility term; quantity: temperature (in your consistent unit system)",
+                                  "type": "number"
+                                },
+                                "T Melt": {
+                                  "description": "Equilibrium melting temperature of the phase; quantity: temperature (in your consistent unit system)",
+                                  "type": "number"
+                                },
+                                "Globals": { "type": "object" }
+                              },
+                              "required": [
+                                "C1",
+                                "C2",
+                                "C3",
+                                "Exponent",
+                                "T Add",
+                                "T Melt",
+                                "Weight"
+                              ],
+                              "type": "object"
+                            },
+                            "Phase 2": {
+                              "additionalProperties": false,
+                              "description": "Second crystalline phase",
+                              "properties": {
+                                "Weight": {
+                                  "description": "Share of this phase in the crystallinity",
+                                  "maximum": 1.0,
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "Exponent": {
+                                  "description": "Avrami exponent n, > 0",
+                                  "type": "number"
+                                },
+                                "C1": {
+                                  "description": "Rate constant factor",
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "C2": {
+                                  "description": "Rate constant, mobility term (WLF-like)",
+                                  "type": "number"
+                                },
+                                "C3": {
+                                  "description": "Rate constant, nucleation term",
+                                  "type": "number"
+                                },
+                                "T Add": {
+                                  "description": "Offset added to T - Tg in the mobility term; quantity: temperature (in your consistent unit system)",
+                                  "type": "number"
+                                },
+                                "T Melt": {
+                                  "description": "Equilibrium melting temperature of the phase; quantity: temperature (in your consistent unit system)",
+                                  "type": "number"
+                                },
+                                "Globals": { "type": "object" }
+                              },
+                              "required": [
+                                "C1",
+                                "C2",
+                                "C3",
+                                "Exponent",
+                                "T Add",
+                                "T Melt",
+                                "Weight"
+                              ],
+                              "type": "object"
+                            },
+                            "Melting": {
+                              "additionalProperties": false,
+                              "description": "Melting while heating",
+                              "properties": {
+                                "Onset Temperature": {
+                                  "description": "Temperature above which crystallisation stops and melting starts; quantity: temperature (in your consistent unit system)",
+                                  "type": "number"
+                                },
+                                "Rate": {
+                                  "description": "Rate of the melting curve",
+                                  "minimum": 0.0,
+                                  "type": "number"
+                                },
+                                "Shape": {
+                                  "description": "Shape of the melting curve, > 1",
+                                  "type": "number"
+                                },
+                                "Globals": { "type": "object" }
+                              },
+                              "required": ["Onset Temperature", "Rate", "Shape"],
+                              "type": "object"
+                            },
+                            "Globals": { "type": "object" }
+                          },
+                          "required": ["Maximum Crystallinity", "Melting", "Phase 1", "Phase 2"],
+                          "type": "object"
+                        },
+                        "Fit": {
+                          "additionalProperties": false,
+                          "description": "Parameters of the Fit healing law",
+                          "properties": {
+                            "D": { "description": "Fit parameter D", "type": "number" },
+                            "P": { "description": "Fit parameter P", "type": "number" },
+                            "M": { "description": "Fit parameter M", "type": "number" },
+                            "E": { "description": "Fit parameter E", "type": "number" },
+                            "Q": { "description": "Fit parameter Q", "type": "number" },
+                            "Activation Energy": {
+                              "description": "Activation energy in J/mol",
+                              "type": "number"
+                            },
+                            "Start Temperature": {
+                              "description": "Start temperature of the fit; quantity: temperature (in your consistent unit system)",
+                              "type": "number"
+                            },
+                            "Offset Temperature": {
+                              "description": "Temperature offset of the fit; quantity: temperature (in your consistent unit system)",
+                              "type": "number"
+                            },
+                            "Globals": { "type": "object" }
+                          },
+                          "required": [
+                            "Activation Energy",
+                            "D",
+                            "E",
+                            "M",
+                            "Offset Temperature",
+                            "P",
+                            "Q",
+                            "Start Temperature"
+                          ],
+                          "type": "object"
+                        },
+                        "Reptation": {
+                          "additionalProperties": false,
+                          "description": "Parameters of the Reptation healing law",
+                          "properties": {
+                            "Reference Time": {
+                              "description": "Reptation time at the reference temperature, > 0",
+                              "type": "number"
+                            },
+                            "Reference Temperature": {
+                              "description": "Reference temperature; quantity: temperature (in your consistent unit system)",
+                              "type": "number"
+                            },
+                            "Activation Energy": {
+                              "description": "Activation energy in J/mol",
+                              "type": "number"
+                            },
+                            "Globals": { "type": "object" }
+                          },
+                          "required": [
+                            "Activation Energy",
+                            "Reference Temperature",
+                            "Reference Time"
+                          ],
+                          "type": "object"
+                        },
+                        "Bonding Target": {
+                          "default": 0.9,
+                          "description": "Bonding degree regarded as fully bonded",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Heat of Fusion": {
+                          "description": "Heat released per mass by 100 % crystallisation, units of Specific Heat Capacity × temperature; without it no latent heat",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Globals": { "type": "object" },
+                        "Thermal Conductivity": {
+                          "description": "Thermal conductivity of the material; required by Thermal Flow and used for the stable time step",
+                          "minimum": 0.0,
+                          "type": "number"
+                        }
+                      },
+                      "required": ["Crystallisation", "Glass Transition Temperature"]
+                    }
+                  },
+                  {
+                    "if": { "properties": { "Thermal Model": { "const": "STVD Flow" } } },
+                    "then": {
+                      "additionalProperties": false,
+                      "description": "Spatio-temporal variable diffusivity: diffusion of a diffusant released by a reaction front",
+                      "properties": {
+                        "Thermal Model": {
+                          "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Interlayer Bonding, STVD Flow, Thermal Expansion, Thermal Flow",
+                          "type": "string"
+                        },
+                        "Reaction Rate": {
+                          "description": "Speed of the reaction front (Linear) or decay rate of the core (Exponential)",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Diffusant Block ID": {
+                          "description": "Block ID(s) of the diffusant, several separated by spaces",
+                          "type": ["integer", "string"]
+                        },
+                        "Reaction Law": {
+                          "default": "Linear",
+                          "description": "Front position over time: Linear or Exponential; one of: Linear, Exponential (case, spaces and punctuation are ignored)",
+                          "examples": ["Linear", "Exponential"],
+                          "type": "string"
+                        },
+                        "Release": {
+                          "default": "Node",
+                          "description": "Release of the core: per Node or Continuous; one of: Node, Continuous (case, spaces and punctuation are ignored)",
+                          "examples": ["Node", "Continuous"],
+                          "type": "string"
+                        },
+                        "Core Size": {
+                          "description": "Initial core size; required for the exponential reaction law",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Globals": { "type": "object" },
+                        "Thermal Conductivity": {
+                          "description": "Thermal conductivity of the material; required by Thermal Flow and used for the stable time step",
+                          "minimum": 0.0,
+                          "type": "number"
+                        }
+                      },
+                      "required": ["Diffusant Block ID", "Reaction Rate"]
+                    }
+                  },
+                  {
                     "if": { "properties": { "Thermal Model": { "const": "Thermal Expansion" } } },
                     "then": {
                       "additionalProperties": false,
                       "description": "Thermal strain from the change of temperature",
                       "properties": {
                         "Thermal Model": {
-                          "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Thermal Expansion, Thermal Flow",
+                          "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Interlayer Bonding, STVD Flow, Thermal Expansion, Thermal Flow",
                           "type": "string"
                         },
                         "Thermal Expansion Coefficient": {
@@ -6966,6 +7498,30 @@
                         },
                         "Reference Temperature": {
                           "description": "Temperature without thermal strain; 0 if not given",
+                          "type": "number"
+                        },
+                        "Solidification Temperature": {
+                          "description": "Temperature below which a node keeps its stress (liquid nodes are stress-free in the current configuration; additive prints: Tg or crystallisation temperature). Enables residual stresses with the Linear Static Matrix Based solver (node field Stress-Free Strain)",
+                          "type": "number"
+                        },
+                        "Melt Viscosity": {
+                          "description": "Viscosity of the melt at the Melt Temperature (stress unit × s, e.g. 1e-3 MPa s = 1000 Pa s). Switches on the viscous melt above the Solidification Temperature (Tg): Maxwell relaxation of the stress with the WLF viscosity through (Tg, Viscosity at Solidification) and (Melt Temperature, Melt Viscosity), not below this value",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Melt Temperature": {
+                          "description": "Temperature of the Melt Viscosity, e.g. the print temperature",
+                          "type": "number"
+                        },
+                        "Viscosity at Solidification": {
+                          "description": "Viscosity at the Solidification Temperature (Tg) of the WLF equation, required with Melt Viscosity (stress unit × s, e.g. 1e6 MPa s = 1e12 Pa s)",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "WLF C1": {
+                          "default": 17.44,
+                          "description": "Constant C1 of the WLF equation log10(η/η_s) = -C1 (T - T_s) / (C2 + T - T_s); C2 follows from the melt point",
+                          "minimum": 0.0,
                           "type": "number"
                         },
                         "Globals": { "type": "object" },
@@ -6985,7 +7541,7 @@
                       "description": "Heat conduction between nodes",
                       "properties": {
                         "Thermal Model": {
-                          "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Thermal Expansion, Thermal Flow",
+                          "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Interlayer Bonding, STVD Flow, Thermal Expansion, Thermal Flow",
                           "type": "string"
                         },
                         "Type": {
@@ -6993,6 +7549,12 @@
                           "description": "Formulation of the heat flow: per bond, or from the temperature gradient as in correspondence materials; one of: BondBased, Correspondence (case, spaces and punctuation are ignored)",
                           "examples": ["BondBased", "Correspondence"],
                           "type": "string"
+                        },
+                        "Zero Energy Control": {
+                          "description": "Stabilization of the correspondence heat flow against temperature patterns the nodal gradient does not see (e.g. a checkerboard, which otherwise grows): \"Global\" adds a bond-based flow driven by the part of the bond temperature difference the gradient does not explain, zero for linear fields (as Zero Energy Control: Global of correspondence materials)",
+                          "enum": ["Global"],
+                          "type": "string",
+                          "x-perilab-when": { "Type": ["Correspondence"] }
                         },
                         "Globals": { "type": "object" },
                         "Thermal Conductivity": {
@@ -7007,7 +7569,7 @@
                 "description": "Thermal model of the blocks that use this entry, with the keys shared by all thermal models",
                 "properties": {
                   "Thermal Model": {
-                    "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Thermal Expansion, Thermal Flow",
+                    "description": "Model of this entry; combine several models with +; one of: HETVAL, Heat Transfer, Interlayer Bonding, STVD Flow, Thermal Expansion, Thermal Flow",
                     "type": "string"
                   },
                   "Thermal Conductivity": {
@@ -7025,10 +7587,136 @@
             },
             "Additive Models": {
               "additionalProperties": {
+                "allOf": [
+                  {
+                    "if": { "properties": { "Additive Model": { "const": "Goldak" } } },
+                    "then": {
+                      "additionalProperties": false,
+                      "description": "Laser-wire DED: path activation plus a moving Goldak double ellipsoid heat source (Goldak et al. 1984)",
+                      "properties": {
+                        "Additive Model": {
+                          "description": "Model of this entry; combine several models with +; one of: Goldak, Simple",
+                          "type": "string"
+                        },
+                        "Laser Power": {
+                          "description": "Laser power P at the workpiece; not needed if the mesh file has a Laser_Power column (power per path point, overrides this value); quantity: power (in your consistent unit system)",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Absorption Efficiency": {
+                          "description": "Fraction η of the laser power that enters the part",
+                          "maximum": 1.0,
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Source Half Width": {
+                          "description": "Half width b of the source (half bead width); quantity: length (in your consistent unit system)",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Source Depth": {
+                          "description": "Depth c of the source; quantity: length (in your consistent unit system)",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Front Length": {
+                          "description": "Front length a_f; Source Half Width if not given; quantity: length (in your consistent unit system)",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Rear Length": {
+                          "description": "Rear length a_r; 4 Front Length if not given; quantity: length (in your consistent unit system)",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Activation Temperature": {
+                          "description": "Temperature of a particle when it is activated (deposited wire, e.g. ambient temperature); quantity: temperature (in your consistent unit system)",
+                          "type": "number"
+                        },
+                        "Front Fraction": {
+                          "default": 0.6,
+                          "description": "Energy fraction f_f of the front quadrant; the rear gets f_r = 2 - f_f",
+                          "maximum": 2.0,
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Renormalize": {
+                          "default": true,
+                          "description": "Scales the nodal heat input in every step so that it sums to η P",
+                          "type": "boolean"
+                        },
+                        "Maximum Gap": {
+                          "description": "Largest time between two consecutive path points with the laser on; longer gaps are dwells or travel moves. 2x the median gap if not given; quantity: time (in your consistent unit system)",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Heat Deflection Temperature": {
+                          "description": "Nodes printed onto material above this temperature are flagged (HDT Exceedance, HDT Critical, HDT Duration) and listed in the hot spot report; quantity: temperature (in your consistent unit system)",
+                          "type": "number"
+                        },
+                        "Globals": { "type": "object" }
+                      },
+                      "required": [
+                        "Absorption Efficiency",
+                        "Activation Temperature",
+                        "Source Depth",
+                        "Source Half Width"
+                      ]
+                    }
+                  },
+                  {
+                    "if": { "properties": { "Additive Model": { "const": "Simple" } } },
+                    "then": {
+                      "additionalProperties": false,
+                      "description": "",
+                      "properties": {
+                        "Additive Model": {
+                          "description": "Model of this entry; combine several models with +; one of: Goldak, Simple",
+                          "type": "string"
+                        },
+                        "Print Temperature": {
+                          "description": "quantity: temperature (in your consistent unit system)",
+                          "type": "number"
+                        },
+                        "Heat Deflection Temperature": {
+                          "description": "Nodes printed onto material above this temperature are flagged (HDT Exceedance, HDT Critical, HDT Duration) and listed in the hot spot report; quantity: temperature (in your consistent unit system)",
+                          "type": "number"
+                        },
+                        "HDT Overprints": {
+                          "description": "A node must be below the HDT from the moment the N-th layer above it is printed on (needs the Layer mesh column, e.g. from the Kuka importer); writes a speed-corrected program after the run",
+                          "minimum": 1.0,
+                          "type": "integer"
+                        },
+                        "HDT Band Lower": {
+                          "description": "Temperature band at the first overprint: a node more than this much (K) below the HDT is too cold when the layer directly above is printed on it (needs the Layer mesh column; with HDT Band Upper)",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "HDT Band Upper": {
+                          "description": "Temperature band at the first overprint: a node more than this much (K) above the HDT is too hot when the layer directly above is printed on it (with HDT Band Lower); the corrected program then follows the band",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Minimum Print Speed": {
+                          "description": "Lowest print speed of the corrected program, in the units of the program (\\$VEL.CP)",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Maximum Print Speed": {
+                          "description": "Highest print speed of the corrected program, in the units of the program (\\$VEL.CP); without it no program is written",
+                          "minimum": 0.0,
+                          "type": "number"
+                        },
+                        "Globals": { "type": "object" }
+                      },
+                      "required": ["Print Temperature"]
+                    }
+                  }
+                ],
                 "description": "Additive manufacturing model of the blocks that use this entry",
                 "properties": {
                   "Additive Model": {
-                    "description": "Model of this entry; combine several models with +; one of: ",
+                    "description": "Model of this entry; combine several models with +; one of: Goldak, Simple",
                     "type": "string"
                   },
                   "Globals": { "type": "object" }
@@ -7335,8 +8023,8 @@
                 "x-perilab-eval": true
               },
               "Type": {
-                "description": "Initial: set once at the start; Dirichlet: set in every step; Neumann: added to the field in every step. Dirichlet if not given",
-                "enum": ["Initial", "Dirichlet", "Neumann"],
+                "description": "Initial: set once at the start; Dirichlet: set in every step; Neumann: added to the field in every step; Elastic: a spring of the Displacements Coordinate to the fixed ground, Value = stiffness per contact area (e.g. N/mm³; Linear Static Matrix Based). Dirichlet if not given",
+                "enum": ["Initial", "Dirichlet", "Neumann", "Elastic"],
                 "type": "string"
               },
               "Coordinate": {
@@ -7394,6 +8082,42 @@
                   "description": "Rebuilds the stiffness matrix in every step, e.g. for damage; otherwise the initial matrix is reused",
                   "type": "boolean"
                 },
+                "Matrix Backend": {
+                  "default": "SparseArrays",
+                  "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements and Linear Solver: BiCGStab",
+                  "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                  "type": "string"
+                },
+                "GPU Weight": {
+                  "default": 1.0,
+                  "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                "Linear Solver": {
+                  "default": "LU",
+                  "description": "LU (direct, Matrix Backend: SparseArrays) or BiCGStab (iterative with Jacobi, Matrix Backend: CPU, GPU or Mixed)",
+                  "enum": ["LU", "BiCGStab"],
+                  "type": "string"
+                },
+                "Linear Solver Tolerance": {
+                  "default": 1e-10,
+                  "description": "Relative residual at which BiCGStab stops",
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                "Linear Solver Maximum Iterations": {
+                  "default": 20000,
+                  "description": "BiCGStab iterations after which a step fails (StepFailed)",
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "Thermal Substeps": {
+                  "default": 1,
+                  "description": "Explicit thermal (and additive activation) steps per static solve, each with dt / Thermal Substeps; the mechanics runs once per step with the temperature at its end (Matrix Backend: SparseArrays only)",
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
                 "Globals": { "type": "object" }
               },
               "type": ["object", "null"]
@@ -7415,6 +8139,36 @@
                 "Newmark Alpha": {
                   "description": "Newmark parameter weighting the accelerations in the displacement update (often called beta); 0.25 (0.5 + delta)^2 if not given",
                   "type": "number"
+                },
+                "Matrix Backend": {
+                  "default": "SparseArrays",
+                  "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements and Linear Solver: BiCGStab",
+                  "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                  "type": "string"
+                },
+                "GPU Weight": {
+                  "default": 1.0,
+                  "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                "Linear Solver": {
+                  "default": "LU",
+                  "description": "LU (direct, Matrix Backend: SparseArrays) or BiCGStab (iterative with Jacobi, Matrix Backend: CPU, GPU or Mixed)",
+                  "enum": ["LU", "BiCGStab"],
+                  "type": "string"
+                },
+                "Linear Solver Tolerance": {
+                  "default": 1e-10,
+                  "description": "Relative residual at which BiCGStab stops",
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                "Linear Solver Maximum Iterations": {
+                  "default": 20000,
+                  "description": "BiCGStab iterations after which a step fails (StepFailed)",
+                  "minimum": 1.0,
+                  "type": "integer"
                 },
                 "Globals": { "type": "object" }
               },
@@ -7559,6 +8313,10 @@
                       "description": "File with the reduced stiffness and mass matrices: loaded if it exists (checked against the retained nodes and dof only), written otherwise. For studies that change only the non-reduced region",
                       "type": "string"
                     },
+                    "Retained Node Sets": {
+                      "description": "Node sets separated by commas whose nodes stay physical degrees of freedom of the reduced system without being material points; their forces come from the reduced matrix only. For boundary conditions on nodes inside the reduction blocks",
+                      "type": "string"
+                    },
                     "Globals": { "type": "object" }
                   },
                   "required": ["Type"],
@@ -7567,6 +8325,18 @@
                 "Stiffness Matrix Cache": {
                   "description": "File with the assembled stiffness matrix: loaded if it exists instead of assembling it, written otherwise. Not checked against the deck; delete it after changing mesh, blocks or materials",
                   "type": "string"
+                },
+                "Matrix Backend": {
+                  "default": "SparseArrays",
+                  "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements",
+                  "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                  "type": "string"
+                },
+                "GPU Weight": {
+                  "default": 1.0,
+                  "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                  "minimum": 0.0,
+                  "type": "number"
                 },
                 "Globals": { "type": "object" }
               },
@@ -7654,6 +8424,42 @@
                       "description": "Rebuilds the stiffness matrix in every step, e.g. for damage; otherwise the initial matrix is reused",
                       "type": "boolean"
                     },
+                    "Matrix Backend": {
+                      "default": "SparseArrays",
+                      "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements and Linear Solver: BiCGStab",
+                      "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                      "type": "string"
+                    },
+                    "GPU Weight": {
+                      "default": 1.0,
+                      "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                      "minimum": 0.0,
+                      "type": "number"
+                    },
+                    "Linear Solver": {
+                      "default": "LU",
+                      "description": "LU (direct, Matrix Backend: SparseArrays) or BiCGStab (iterative with Jacobi, Matrix Backend: CPU, GPU or Mixed)",
+                      "enum": ["LU", "BiCGStab"],
+                      "type": "string"
+                    },
+                    "Linear Solver Tolerance": {
+                      "default": 1e-10,
+                      "description": "Relative residual at which BiCGStab stops",
+                      "minimum": 0.0,
+                      "type": "number"
+                    },
+                    "Linear Solver Maximum Iterations": {
+                      "default": 20000,
+                      "description": "BiCGStab iterations after which a step fails (StepFailed)",
+                      "minimum": 1.0,
+                      "type": "integer"
+                    },
+                    "Thermal Substeps": {
+                      "default": 1,
+                      "description": "Explicit thermal (and additive activation) steps per static solve, each with dt / Thermal Substeps; the mechanics runs once per step with the temperature at its end (Matrix Backend: SparseArrays only)",
+                      "minimum": 1.0,
+                      "type": "integer"
+                    },
                     "Globals": { "type": "object" }
                   },
                   "type": ["object", "null"]
@@ -7675,6 +8481,36 @@
                     "Newmark Alpha": {
                       "description": "Newmark parameter weighting the accelerations in the displacement update (often called beta); 0.25 (0.5 + delta)^2 if not given",
                       "type": "number"
+                    },
+                    "Matrix Backend": {
+                      "default": "SparseArrays",
+                      "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements and Linear Solver: BiCGStab",
+                      "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                      "type": "string"
+                    },
+                    "GPU Weight": {
+                      "default": 1.0,
+                      "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                      "minimum": 0.0,
+                      "type": "number"
+                    },
+                    "Linear Solver": {
+                      "default": "LU",
+                      "description": "LU (direct, Matrix Backend: SparseArrays) or BiCGStab (iterative with Jacobi, Matrix Backend: CPU, GPU or Mixed)",
+                      "enum": ["LU", "BiCGStab"],
+                      "type": "string"
+                    },
+                    "Linear Solver Tolerance": {
+                      "default": 1e-10,
+                      "description": "Relative residual at which BiCGStab stops",
+                      "minimum": 0.0,
+                      "type": "number"
+                    },
+                    "Linear Solver Maximum Iterations": {
+                      "default": 20000,
+                      "description": "BiCGStab iterations after which a step fails (StepFailed)",
+                      "minimum": 1.0,
+                      "type": "integer"
                     },
                     "Globals": { "type": "object" }
                   },
@@ -7819,6 +8655,10 @@
                           "description": "File with the reduced stiffness and mass matrices: loaded if it exists (checked against the retained nodes and dof only), written otherwise. For studies that change only the non-reduced region",
                           "type": "string"
                         },
+                        "Retained Node Sets": {
+                          "description": "Node sets separated by commas whose nodes stay physical degrees of freedom of the reduced system without being material points; their forces come from the reduced matrix only. For boundary conditions on nodes inside the reduction blocks",
+                          "type": "string"
+                        },
                         "Globals": { "type": "object" }
                       },
                       "required": ["Type"],
@@ -7827,6 +8667,18 @@
                     "Stiffness Matrix Cache": {
                       "description": "File with the assembled stiffness matrix: loaded if it exists instead of assembling it, written otherwise. Not checked against the deck; delete it after changing mesh, blocks or materials",
                       "type": "string"
+                    },
+                    "Matrix Backend": {
+                      "default": "SparseArrays",
+                      "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements",
+                      "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                      "type": "string"
+                    },
+                    "GPU Weight": {
+                      "default": 1.0,
+                      "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                      "minimum": 0.0,
+                      "type": "number"
                     },
                     "Globals": { "type": "object" }
                   },
@@ -7889,6 +8741,42 @@
                     "description": "Rebuilds the stiffness matrix in every step, e.g. for damage; otherwise the initial matrix is reused",
                     "type": "boolean"
                   },
+                  "Matrix Backend": {
+                    "default": "SparseArrays",
+                    "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements and Linear Solver: BiCGStab",
+                    "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                    "type": "string"
+                  },
+                  "GPU Weight": {
+                    "default": 1.0,
+                    "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  "Linear Solver": {
+                    "default": "LU",
+                    "description": "LU (direct, Matrix Backend: SparseArrays) or BiCGStab (iterative with Jacobi, Matrix Backend: CPU, GPU or Mixed)",
+                    "enum": ["LU", "BiCGStab"],
+                    "type": "string"
+                  },
+                  "Linear Solver Tolerance": {
+                    "default": 1e-10,
+                    "description": "Relative residual at which BiCGStab stops",
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  "Linear Solver Maximum Iterations": {
+                    "default": 20000,
+                    "description": "BiCGStab iterations after which a step fails (StepFailed)",
+                    "minimum": 1.0,
+                    "type": "integer"
+                  },
+                  "Thermal Substeps": {
+                    "default": 1,
+                    "description": "Explicit thermal (and additive activation) steps per static solve, each with dt / Thermal Substeps; the mechanics runs once per step with the temperature at its end (Matrix Backend: SparseArrays only)",
+                    "minimum": 1.0,
+                    "type": "integer"
+                  },
                   "Globals": { "type": "object" }
                 },
                 "type": ["object", "null"]
@@ -7910,6 +8798,36 @@
                   "Newmark Alpha": {
                     "description": "Newmark parameter weighting the accelerations in the displacement update (often called beta); 0.25 (0.5 + delta)^2 if not given",
                     "type": "number"
+                  },
+                  "Matrix Backend": {
+                    "default": "SparseArrays",
+                    "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements and Linear Solver: BiCGStab",
+                    "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                    "type": "string"
+                  },
+                  "GPU Weight": {
+                    "default": 1.0,
+                    "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  "Linear Solver": {
+                    "default": "LU",
+                    "description": "LU (direct, Matrix Backend: SparseArrays) or BiCGStab (iterative with Jacobi, Matrix Backend: CPU, GPU or Mixed)",
+                    "enum": ["LU", "BiCGStab"],
+                    "type": "string"
+                  },
+                  "Linear Solver Tolerance": {
+                    "default": 1e-10,
+                    "description": "Relative residual at which BiCGStab stops",
+                    "minimum": 0.0,
+                    "type": "number"
+                  },
+                  "Linear Solver Maximum Iterations": {
+                    "default": 20000,
+                    "description": "BiCGStab iterations after which a step fails (StepFailed)",
+                    "minimum": 1.0,
+                    "type": "integer"
                   },
                   "Globals": { "type": "object" }
                 },
@@ -8054,6 +8972,10 @@
                         "description": "File with the reduced stiffness and mass matrices: loaded if it exists (checked against the retained nodes and dof only), written otherwise. For studies that change only the non-reduced region",
                         "type": "string"
                       },
+                      "Retained Node Sets": {
+                        "description": "Node sets separated by commas whose nodes stay physical degrees of freedom of the reduced system without being material points; their forces come from the reduced matrix only. For boundary conditions on nodes inside the reduction blocks",
+                        "type": "string"
+                      },
                       "Globals": { "type": "object" }
                     },
                     "required": ["Type"],
@@ -8062,6 +8984,18 @@
                   "Stiffness Matrix Cache": {
                     "description": "File with the assembled stiffness matrix: loaded if it exists instead of assembling it, written otherwise. Not checked against the deck; delete it after changing mesh, blocks or materials",
                     "type": "string"
+                  },
+                  "Matrix Backend": {
+                    "default": "SparseArrays",
+                    "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements",
+                    "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                    "type": "string"
+                  },
+                  "GPU Weight": {
+                    "default": 1.0,
+                    "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                    "minimum": 0.0,
+                    "type": "number"
                   },
                   "Globals": { "type": "object" }
                 },
@@ -8149,6 +9083,42 @@
                         "description": "Rebuilds the stiffness matrix in every step, e.g. for damage; otherwise the initial matrix is reused",
                         "type": "boolean"
                       },
+                      "Matrix Backend": {
+                        "default": "SparseArrays",
+                        "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements and Linear Solver: BiCGStab",
+                        "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                        "type": "string"
+                      },
+                      "GPU Weight": {
+                        "default": 1.0,
+                        "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                        "minimum": 0.0,
+                        "type": "number"
+                      },
+                      "Linear Solver": {
+                        "default": "LU",
+                        "description": "LU (direct, Matrix Backend: SparseArrays) or BiCGStab (iterative with Jacobi, Matrix Backend: CPU, GPU or Mixed)",
+                        "enum": ["LU", "BiCGStab"],
+                        "type": "string"
+                      },
+                      "Linear Solver Tolerance": {
+                        "default": 1e-10,
+                        "description": "Relative residual at which BiCGStab stops",
+                        "minimum": 0.0,
+                        "type": "number"
+                      },
+                      "Linear Solver Maximum Iterations": {
+                        "default": 20000,
+                        "description": "BiCGStab iterations after which a step fails (StepFailed)",
+                        "minimum": 1.0,
+                        "type": "integer"
+                      },
+                      "Thermal Substeps": {
+                        "default": 1,
+                        "description": "Explicit thermal (and additive activation) steps per static solve, each with dt / Thermal Substeps; the mechanics runs once per step with the temperature at its end (Matrix Backend: SparseArrays only)",
+                        "minimum": 1.0,
+                        "type": "integer"
+                      },
                       "Globals": { "type": "object" }
                     },
                     "type": ["object", "null"]
@@ -8170,6 +9140,36 @@
                       "Newmark Alpha": {
                         "description": "Newmark parameter weighting the accelerations in the displacement update (often called beta); 0.25 (0.5 + delta)^2 if not given",
                         "type": "number"
+                      },
+                      "Matrix Backend": {
+                        "default": "SparseArrays",
+                        "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements and Linear Solver: BiCGStab",
+                        "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                        "type": "string"
+                      },
+                      "GPU Weight": {
+                        "default": 1.0,
+                        "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                        "minimum": 0.0,
+                        "type": "number"
+                      },
+                      "Linear Solver": {
+                        "default": "LU",
+                        "description": "LU (direct, Matrix Backend: SparseArrays) or BiCGStab (iterative with Jacobi, Matrix Backend: CPU, GPU or Mixed)",
+                        "enum": ["LU", "BiCGStab"],
+                        "type": "string"
+                      },
+                      "Linear Solver Tolerance": {
+                        "default": 1e-10,
+                        "description": "Relative residual at which BiCGStab stops",
+                        "minimum": 0.0,
+                        "type": "number"
+                      },
+                      "Linear Solver Maximum Iterations": {
+                        "default": 20000,
+                        "description": "BiCGStab iterations after which a step fails (StepFailed)",
+                        "minimum": 1.0,
+                        "type": "integer"
                       },
                       "Globals": { "type": "object" }
                     },
@@ -8318,6 +9318,10 @@
                             "description": "File with the reduced stiffness and mass matrices: loaded if it exists (checked against the retained nodes and dof only), written otherwise. For studies that change only the non-reduced region",
                             "type": "string"
                           },
+                          "Retained Node Sets": {
+                            "description": "Node sets separated by commas whose nodes stay physical degrees of freedom of the reduced system without being material points; their forces come from the reduced matrix only. For boundary conditions on nodes inside the reduction blocks",
+                            "type": "string"
+                          },
                           "Globals": { "type": "object" }
                         },
                         "required": ["Type"],
@@ -8326,6 +9330,18 @@
                       "Stiffness Matrix Cache": {
                         "description": "File with the assembled stiffness matrix: loaded if it exists instead of assembling it, written otherwise. Not checked against the deck; delete it after changing mesh, blocks or materials",
                         "type": "string"
+                      },
+                      "Matrix Backend": {
+                        "default": "SparseArrays",
+                        "description": "Where the stiffness matrix lives: SparseArrays (serial SparseMatrixCSC), CPU (distributed over the MPI ranks), GPU or Mixed (CPU and GPU ranks); CPU, GPU and Mixed need the licensed matrix elements",
+                        "enum": ["SparseArrays", "CPU", "GPU", "Mixed"],
+                        "type": "string"
+                      },
+                      "GPU Weight": {
+                        "default": 1.0,
+                        "description": "Nodes of a GPU rank relative to a CPU rank (Matrix Backend: Mixed)",
+                        "minimum": 0.0,
+                        "type": "number"
                       },
                       "Globals": { "type": "object" }
                     },

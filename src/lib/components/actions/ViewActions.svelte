@@ -391,6 +391,19 @@
           bind:value={modelData.job.tasks}
         />
       </label>
+      <label
+        class="text-muted-foreground flex items-center gap-1 text-xs"
+        title="Julia threads per process"
+      >
+        Threads
+        <Input
+          class="h-8 w-16 text-xs"
+          type="number"
+          min="1"
+          step="1"
+          bind:value={modelData.job.threads}
+        />
+      </label>
     {/if}
   {:else}
     <Button variant="outline" size="sm" onclick={cancelJob} disabled={submitLoading}>

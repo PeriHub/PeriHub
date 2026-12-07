@@ -9,8 +9,8 @@ including an anonymous guest - gets a shell in the solver container. Checked onc
 
 A string passes if it is a plain file name (no call possible without parentheses) or an arithmetic/boolean expression
 over the solver's variables and a fixed set of math functions: no strings, backticks, macros, indexing, assignment or
-other identifiers, so nothing can reach `run`, `open`, `ENV`, ... Mesh and `File` names (UMAT libraries PeriLab
-loads and runs) must stay inside the job folder.
+other identifiers, so nothing can reach `run`, `open`, `ENV`, ... Mesh, `File` (UMAT libraries PeriLab loads and
+runs) and data-file names (material constants given as a table) must stay inside the job folder.
 """
 
 import re
@@ -23,7 +23,14 @@ EXPRESSION_KEYS = {"Value", "Equation", "Influence Function", "Environmental Tem
 EXPRESSION_MAPPINGS = {"Node Sets", "Blocks"}
 # "File": UMAT/VUMAT/HETVAL libraries PeriLab ccall()s and the external topology it reads. PeriLab joins it onto the
 # job folder with joinpath, which keeps an absolute path as is - so any path would load any library in the container.
-FILE_KEYS = {"Input Mesh File", "File"}
+# Material/damage constants given as a string are a data file PeriLab reads as a table ("data file path" in its
+# schema) - same joinpath, so an absolute path would read any file in the container.
+FILE_KEYS = {
+    *("Input Mesh File", "File", "Critical Value", "Yield Stress"),
+    *("Young's Modulus", "Young's Modulus X", "Young's Modulus Y", "Young's Modulus Z"),
+    *("Shear Modulus XY", "Shear Modulus XZ", "Shear Modulus YZ"),
+    *("Poisson's Ratio XY", "Poisson's Ratio XZ", "Poisson's Ratio YZ"),
+}
 
 # ponytail: Phase 0 allowlist of what built-in configs and the amplitude tool produce; extend when a model needs more.
 ALLOWED_NAMES = {
