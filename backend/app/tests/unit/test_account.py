@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from backend.app.db import base
-from backend.app.db.models import JOB_DONE, JobQueueEntry, ModelConfig, Project, ProjectMembership, User
+from backend.app.db.models import JOB_DONE, JobQueueEntry, ModelConfig, User
 from backend.app.ee import external_identity, oauth
 from backend.app.routers import auth
 from backend.app.support import account, guest_sweeper, job_notifications, job_queue
@@ -107,15 +107,9 @@ def test_delete_account_removes_everything_it_owns(client, monkeypatch, tmp_path
     (tmp_path / user["user_id"] / "Dogbone").mkdir(parents=True)
     with base.SessionLocal() as db:
         org_id = db.get(User, user["user_id"]).org_id
-        project = Project(org_id=org_id, name="p", created_by=user["user_id"])
-        db.add(project)
-        db.flush()
-        db.add(ProjectMembership(project_id=project.id, user_id=admin["user_id"]))
         db.add(ModelConfig(owner_id=user["user_id"], org_id=org_id, name="mine", config={}, visibility="public"))
-        others = ModelConfig(owner_id=admin["user_id"], org_id=org_id, project_id=project.id, name="theirs", config={})
-        db.add(others)
+        db.add(ModelConfig(owner_id=admin["user_id"], org_id=org_id, name="theirs", config={}))
         db.commit()
-        others_id = others.id
 
     r = client.post("/auth/me/delete", json={"password": "wrong"}, headers=_auth(user))
     assert r.status_code == 401
@@ -126,10 +120,7 @@ def test_delete_account_removes_everything_it_owns(client, monkeypatch, tmp_path
     assert not (tmp_path / user["user_id"]).exists()
     with base.SessionLocal() as db:
         assert db.get(User, user["user_id"]) is None
-        assert db.query(Project).count() == 0
-        assert db.query(ProjectMembership).count() == 0
         assert [c.name for c in db.query(ModelConfig)] == ["theirs"]
-        assert db.get(ModelConfig, others_id).project_id is None
 
 
 def test_last_admin_and_guests_cannot_delete(client):

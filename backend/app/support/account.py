@@ -2,15 +2,13 @@
 
 One path for both callers: users deleting themselves (routers/auth.py) and the
 guest sweeper removing expired guests. "Everything" is deliberate - shared
-model configs/materials and projects the user created go too, even if others
-use them; other people's rows are only detached (project_id cleared), never
-deleted.
+model configs/materials the user created go too, even if others use them.
 """
 
 import shutil
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..db.models import (
@@ -21,8 +19,6 @@ from ..db.models import (
     Material,
     ModelConfig,
     OAuthIdentity,
-    Project,
-    ProjectMembership,
     TeamMembership,
     User,
 )
@@ -56,13 +52,6 @@ def delete_account(db: Session, user: User) -> None:
                 log.warning("account: could not delete PeriLab job %s: %s", job_id, e.detail)
     db.execute(delete(JobQueueEntry).where(JobQueueEntry.user_id == user.id))
 
-    project_ids = select(Project.id).where(Project.created_by == user.id).scalar_subquery()
-    # Others' rows in the user's projects stay, just without the project.
-    for model in (JobQueueEntry, ModelConfig, Material):
-        db.execute(update(model).where(model.project_id.in_(project_ids)).values(project_id=None))
-    db.execute(delete(ProjectMembership).where(ProjectMembership.project_id.in_(project_ids)))
-    db.execute(delete(ProjectMembership).where(ProjectMembership.user_id == user.id))
-    db.execute(delete(Project).where(Project.created_by == user.id))
     db.execute(delete(ModelConfig).where(ModelConfig.owner_id == user.id))
     db.execute(delete(Material).where(Material.owner_id == user.id))
     db.execute(delete(TeamMembership).where(TeamMembership.user_id == user.id))

@@ -10,8 +10,8 @@ built-in models. Extend `ROLE_RANK` if a real customer needs something
 finer-grained (e.g. a separate "billing" role) rather than adding string
 checks scattered across routers.
 
-Phase 2 adds: "team" visibility (narrower than "org"), project membership
-checks, and tag/name search over the same visibility-filtered set.
+Phase 2 adds: "team" visibility (narrower than "org") and tag/name search
+over the same visibility-filtered set.
 """
 
 from fastapi import HTTPException, status
@@ -24,8 +24,6 @@ from ..db.models import (
     VISIBILITY_TEAM,
     Material,
     ModelConfig,
-    Project,
-    ProjectMembership,
     TeamMembership,
     User,
 )
@@ -95,18 +93,9 @@ def require_can_edit(user: User, row) -> None:
         )
 
 
-def _apply_search(
-    stmt,
-    model,
-    db: Session,
-    search: str | None,
-    tag: str | None,
-    project_id: str | None,
-) -> list:
+def _apply_search(stmt, model, db: Session, search: str | None, tag: str | None) -> list:
     if search:
         stmt = stmt.where(model.name.ilike(f"%{search}%"))
-    if project_id:
-        stmt = stmt.where(model.project_id == project_id)
     rows = list(db.scalars(stmt))
     if tag:
         # Tag filtering happens in Python rather than a DB JSON-contains
@@ -119,48 +108,12 @@ def _apply_search(
 
 
 def list_visible_model_configs(
-    db: Session,
-    user: User,
-    search: str | None = None,
-    tag: str | None = None,
-    project_id: str | None = None,
+    db: Session, user: User, search: str | None = None, tag: str | None = None
 ) -> list[ModelConfig]:
-    stmt = visible_to(db, user, select(ModelConfig), ModelConfig)
-    return _apply_search(stmt, ModelConfig, db, search, tag, project_id)
+    return _apply_search(visible_to(db, user, select(ModelConfig), ModelConfig), ModelConfig, db, search, tag)
 
 
 def list_visible_materials(
-    db: Session,
-    user: User,
-    search: str | None = None,
-    tag: str | None = None,
-    project_id: str | None = None,
+    db: Session, user: User, search: str | None = None, tag: str | None = None
 ) -> list[Material]:
-    stmt = visible_to(db, user, select(Material), Material)
-    return _apply_search(stmt, Material, db, search, tag, project_id)
-
-
-def require_project_role(db: Session, user: User, project_id: str, minimum: str = "member") -> ProjectMembership:
-    """Raises 403/404. Org admins always pass, matching can_edit()'s "owner
-    or org admin" pattern; otherwise `user` must have a ProjectMembership
-    row with at least `minimum` project role ("member" < "owner")."""
-    project = db.get(Project, project_id)
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
-
-    if user.role == "admin" and user.org_id == project.org_id:
-        return ProjectMembership(project_id=project_id, user_id=user.id, role="owner")
-
-    membership = db.scalar(
-        select(ProjectMembership).where(
-            ProjectMembership.project_id == project_id,
-            ProjectMembership.user_id == user.id,
-        )
-    )
-    project_role_rank = {"member": 0, "owner": 1}
-    if membership is None or project_role_rank.get(membership.role, -1) < project_role_rank.get(minimum, 99):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Requires '{minimum}' membership on this project.",
-        )
-    return membership
+    return _apply_search(visible_to(db, user, select(Material), Material), Material, db, search, tag)

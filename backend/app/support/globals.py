@@ -9,12 +9,10 @@ log = logging.getLogger("perihub")
 
 load_dotenv()
 
-# Access the variables using os.getenv
-frontmatter_installation = True
+# Install own models' `requirements:` at startup unless FRONTMATTER_INSTALLATION=False.
+frontmatter_installation = os.getenv("FRONTMATTER_INSTALLATION") != "False"
 # Default for the `guest_access` admin setting (anonymous visitors get a guest account, see routers/auth.py).
 guest_access = os.getenv("GUEST_ACCESS") == "True"
-if os.getenv("FRONTMATTER_INSTALLATION") == "False":
-    frontmatter_installation = False
 max_nodes = int(os.getenv("MAX_NODES", default="50000"))
 
 # --- Multi-user database (Phase 0) -------------------------------------------

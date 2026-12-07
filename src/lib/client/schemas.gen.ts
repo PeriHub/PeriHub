@@ -1668,17 +1668,6 @@ export const $LibraryItemIn = {
             ],
             title: 'Team Id'
         },
-        project_id: {
-            anyOf: [
-                {
-                    type: 'string'
-                },
-                {
-                    type: 'null'
-                }
-            ],
-            title: 'Project Id'
-        },
         description: {
             anyOf: [
                 {
@@ -1763,17 +1752,6 @@ export const $LibraryItemOut = {
             ],
             title: 'Team Id'
         },
-        project_id: {
-            anyOf: [
-                {
-                    type: 'string'
-                },
-                {
-                    type: 'null'
-                }
-            ],
-            title: 'Project Id'
-        },
         name: {
             type: 'string',
             title: 'Name'
@@ -1853,7 +1831,7 @@ export const $LibraryItemOut = {
         }
     },
     type: 'object',
-    required: ['id', 'owner_id', 'org_id', 'team_id', 'project_id', 'name', 'visibility', 'tags'],
+    required: ['id', 'owner_id', 'org_id', 'team_id', 'name', 'visibility', 'tags'],
     title: 'LibraryItemOut'
 } as const;
 
@@ -2078,39 +2056,6 @@ export const $MeResponse = {
     type: 'object',
     required: ['user_id', 'email', 'display_name', 'role', 'auth_provider', 'org_id', 'notify_job_emails'],
     title: 'MeResponse'
-} as const;
-
-export const $MemberIn = {
-    properties: {
-        user_id: {
-            type: 'string',
-            title: 'User Id'
-        },
-        role: {
-            type: 'string',
-            title: 'Role',
-            default: 'member'
-        }
-    },
-    type: 'object',
-    required: ['user_id'],
-    title: 'MemberIn'
-} as const;
-
-export const $MemberOut = {
-    properties: {
-        user_id: {
-            type: 'string',
-            title: 'User Id'
-        },
-        role: {
-            type: 'string',
-            title: 'Role'
-        }
-    },
-    type: 'object',
-    required: ['user_id', 'role'],
-    title: 'MemberOut'
 } as const;
 
 export const $Model = {
@@ -2624,64 +2569,6 @@ export const $PreviewResponse = {
     type: 'object',
     required: ['x', 'y', 'z', 'block', 'bounds_min', 'bounds_max'],
     title: 'PreviewResponse'
-} as const;
-
-export const $ProjectIn = {
-    properties: {
-        name: {
-            type: 'string',
-            title: 'Name'
-        },
-        description: {
-            anyOf: [
-                {
-                    type: 'string'
-                },
-                {
-                    type: 'null'
-                }
-            ],
-            title: 'Description'
-        }
-    },
-    type: 'object',
-    required: ['name'],
-    title: 'ProjectIn'
-} as const;
-
-export const $ProjectOut = {
-    properties: {
-        id: {
-            type: 'string',
-            title: 'Id'
-        },
-        org_id: {
-            type: 'string',
-            title: 'Org Id'
-        },
-        name: {
-            type: 'string',
-            title: 'Name'
-        },
-        description: {
-            anyOf: [
-                {
-                    type: 'string'
-                },
-                {
-                    type: 'null'
-                }
-            ],
-            title: 'Description'
-        },
-        created_by: {
-            type: 'string',
-            title: 'Created By'
-        }
-    },
-    type: 'object',
-    required: ['id', 'org_id', 'name', 'description', 'created_by'],
-    title: 'ProjectOut'
 } as const;
 
 export const $ResetPasswordRequest = {

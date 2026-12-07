@@ -1,6 +1,6 @@
 """CRUD + search for shared model configs and materials.
 
-Both resources share the same shape (owner/org/team/project/visibility +
+Both resources share the same shape (owner/org/team/visibility +
 tags + a JSON blob), so this one router handles both rather than
 duplicating the same endpoints twice - `kind` selects which table via a
 small dispatch dict.
@@ -35,7 +35,6 @@ from ..support.rbac import (
     list_visible_materials,
     list_visible_model_configs,
     require_can_edit,
-    require_project_role,
 )
 
 router = APIRouter(prefix="/library", tags=["Library Methods"])
@@ -54,7 +53,6 @@ class LibraryItemIn(BaseModel):
     visibility: Literal["private", "team", "org", "public"] = "private"
     tags: list[str] = []
     team_id: str | None = None
-    project_id: str | None = None
     description: str | None = None  # model-config only
     config: dict | None = None  # model-config only
     properties: dict | None = None  # material only
@@ -66,7 +64,6 @@ class LibraryItemOut(BaseModel):
     owner_id: str
     org_id: str | None
     team_id: str | None
-    project_id: str | None
     name: str
     visibility: str
     tags: list[str]
@@ -96,7 +93,6 @@ def _to_out(kind: str, row, user, db: Session) -> LibraryItemOut:
         owner_id=row.owner_id,
         org_id=row.org_id,
         team_id=row.team_id,
-        project_id=row.project_id,
         name=row.name,
         visibility=row.visibility,
         tags=row.tags or [],
@@ -126,8 +122,6 @@ def _validate_scope(db: Session, payload: LibraryItemIn, user) -> None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team not found.")
         if user.role != "admin" and payload.team_id not in _user_team_ids(db, user):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You are not a member of this team.")
-    if payload.project_id:
-        require_project_role(db, user, payload.project_id, minimum="member")
 
 
 @router.get("/{kind}", operation_id="list_library_items", response_model=list[LibraryItemOut])
@@ -137,12 +131,11 @@ def list_items(
     db: Session = Depends(get_db),
     search: str | None = Query(default=None, description="Case-insensitive substring match on name"),
     tag: str | None = Query(default=None, description="Exact tag match"),
-    project_id: str | None = Query(default=None),
 ):
-    """Shared model configs or materials (`kind`) visible to the caller, optionally filtered by name, tag or project."""
+    """Shared model configs or materials (`kind`) visible to the caller, optionally filtered by name or tag."""
     user = _require_db_user(request, db)
     lister = list_visible_model_configs if kind == "model-config" else list_visible_materials
-    rows = lister(db, user, search=search, tag=tag, project_id=project_id)
+    rows = lister(db, user, search=search, tag=tag)
     return [_to_out(kind, row, user, db) for row in rows]
 
 
@@ -153,7 +146,7 @@ def create_item(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    """Share a model config or material at the given visibility; project-scoped items require project membership."""
+    """Share a model config or material at the given visibility; team-scoped items require team membership."""
     user = _require_db_user(request, db)
     _validate_scope(db, payload, user)
     model = _MODEL_BY_KIND[kind]
@@ -162,7 +155,6 @@ def create_item(
         owner_id=user.id,
         org_id=user.org_id,
         team_id=payload.team_id,
-        project_id=payload.project_id,
         name=payload.name,
         visibility=payload.visibility,
         tags=payload.tags,
@@ -208,7 +200,6 @@ def update_item(
     row.visibility = payload.visibility
     row.tags = payload.tags
     row.team_id = payload.team_id
-    row.project_id = payload.project_id
     if kind == "model-config":
         row.description = payload.description
         row.config = payload.config if payload.config is not None else row.config

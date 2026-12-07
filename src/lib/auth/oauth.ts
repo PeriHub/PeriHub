@@ -1,4 +1,4 @@
-import { publicConfig, config, loadPublicConfig } from '$lib/config';
+import { publicConfig, loadPublicConfig } from '$lib/config';
 import { api } from '$lib/api/client';
 import { OpenAPI } from '$lib/client';
 import { defaultStore } from '$lib/stores/default-store.svelte';
@@ -285,11 +285,6 @@ async function setUpAuth() {
       defaultStore.useGravatar = false;
       console.error(error);
     }
-  }
-
-  if (!config.dev) {
-    OpenAPI.BASE = 'api';
-    console.log('Backend URL: ' + OpenAPI.BASE);
   }
 
   console.log('Logged in as ' + uuid);

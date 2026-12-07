@@ -40,4 +40,4 @@ from there.
 
 You are not limited to the built-in models. If you write a model in Python, you
 can drop it into a folder and PeriHub will load it into the model list. See
-**[Own Models](/models/OwnModels.html)** for how to write and add one.
+**[Own Models](/OwnModels.html)** for how to write and add one.

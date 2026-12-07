@@ -352,7 +352,7 @@ def reset_password(payload: ResetPasswordRequest, request: Request, db: Session 
 @router.post("/me/delete", operation_id="delete_account", status_code=status.HTTP_204_NO_CONTENT)
 def delete_my_account(payload: DeleteAccountRequest, request: Request, db: Session = Depends(get_db)) -> None:
     """Permanently delete the logged-in account and everything it owns: jobs (stopped, with their PeriLab results),
-    simulation files, model configs and materials (shared ones too), projects it created, team memberships and API
+    simulation files, model configs and materials (shared ones too), team memberships and API
     keys. Confirm with `password` (email & password accounts), `email` (OAuth accounts) or `confirm="DELETE"` (OAuth
     accounts without an email): 401 if it doesn't match.
     409 for the organization's last admin."""

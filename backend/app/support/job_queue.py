@@ -83,7 +83,6 @@ def submit_job(
     model_name: str,
     model_folder_name: str,
     remotepath: str,
-    project_id: str | None = None,
     node_count: int | None = None,
     solver_args: str = "",
     num_procs: int = 1,
@@ -103,7 +102,6 @@ def submit_job(
     entry = JobQueueEntry(
         user_id=user.id,
         org_id=user.org_id,
-        project_id=project_id,
         model_name=model_name,
         model_folder_name=model_folder_name,
         remotepath=remotepath,

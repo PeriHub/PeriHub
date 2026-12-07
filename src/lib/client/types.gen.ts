@@ -421,7 +421,6 @@ export type LibraryItemIn = {
     visibility?: 'private' | 'team' | 'org' | 'public';
     tags?: Array<(string)>;
     team_id?: string | null;
-    project_id?: string | null;
     description?: string | null;
     config?: {
     [key: string]: unknown;
@@ -439,7 +438,6 @@ export type LibraryItemOut = {
     owner_id: string;
     org_id: string | null;
     team_id: string | null;
-    project_id: string | null;
     name: string;
     visibility: string;
     tags: Array<(string)>;
@@ -499,16 +497,6 @@ export type MeResponse = {
     org_id: string | null;
     notify_job_emails: boolean;
     avatar_url?: string | null;
-};
-
-export type MemberIn = {
-    user_id: string;
-    role?: string;
-};
-
-export type MemberOut = {
-    user_id: string;
-    role: string;
 };
 
 export type Model = {
@@ -652,19 +640,6 @@ export type PreviewResponse = {
     regions?: {
     [key: string]: unknown;
 } | null;
-};
-
-export type ProjectIn = {
-    name: string;
-    description?: string | null;
-};
-
-export type ProjectOut = {
-    id: string;
-    org_id: string;
-    name: string;
-    description: string | null;
-    created_by: string;
 };
 
 export type ResetPasswordRequest = {
@@ -1233,7 +1208,6 @@ export type TestClusterConnectionResponse = ClusterTestResult;
 
 export type ListLibraryItemsData = {
     kind: 'model-config' | 'material';
-    projectId?: string | null;
     /**
      * Case-insensitive substring match on name
      */
@@ -1267,34 +1241,6 @@ export type DeleteLibraryItemData = {
 };
 
 export type DeleteLibraryItemResponse = unknown;
-
-export type ListProjectsResponse = Array<ProjectOut>;
-
-export type CreateProjectData = {
-    requestBody: ProjectIn;
-};
-
-export type CreateProjectResponse = ProjectOut;
-
-export type ListProjectMembersData = {
-    projectId: string;
-};
-
-export type ListProjectMembersResponse = Array<MemberOut>;
-
-export type AddProjectMemberData = {
-    projectId: string;
-    requestBody: MemberIn;
-};
-
-export type AddProjectMemberResponse = MemberOut;
-
-export type RemoveProjectMemberData = {
-    projectId: string;
-    userId: string;
-};
-
-export type RemoveProjectMemberResponse = unknown;
 
 export type ListTeamsResponse = Array<TeamOut>;
 
@@ -2215,72 +2161,6 @@ export type $OpenApiTs = {
         };
         delete: {
             req: DeleteLibraryItemData;
-            res: {
-                /**
-                 * Successful Response
-                 */
-                200: unknown;
-                /**
-                 * Validation Error
-                 */
-                422: HTTPValidationError;
-            };
-        };
-    };
-    '/projects': {
-        get: {
-            res: {
-                /**
-                 * Successful Response
-                 */
-                200: Array<ProjectOut>;
-            };
-        };
-        post: {
-            req: CreateProjectData;
-            res: {
-                /**
-                 * Successful Response
-                 */
-                200: ProjectOut;
-                /**
-                 * Validation Error
-                 */
-                422: HTTPValidationError;
-            };
-        };
-    };
-    '/projects/{project_id}/members': {
-        get: {
-            req: ListProjectMembersData;
-            res: {
-                /**
-                 * Successful Response
-                 */
-                200: Array<MemberOut>;
-                /**
-                 * Validation Error
-                 */
-                422: HTTPValidationError;
-            };
-        };
-        post: {
-            req: AddProjectMemberData;
-            res: {
-                /**
-                 * Successful Response
-                 */
-                200: MemberOut;
-                /**
-                 * Validation Error
-                 */
-                422: HTTPValidationError;
-            };
-        };
-    };
-    '/projects/{project_id}/members/{user_id}': {
-        delete: {
-            req: RemoveProjectMemberData;
             res: {
                 /**
                  * Successful Response

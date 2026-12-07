@@ -32,8 +32,6 @@ from app.db.models import (  # noqa: F401
     ModelConfig,
     OAuthIdentity,
     Organization,
-    Project,
-    ProjectMembership,
     Team,
     TeamMembership,
     User,

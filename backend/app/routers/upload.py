@@ -31,17 +31,9 @@ async def upload_files(
     # check the content type (MIME type)
     allowed_types = [
         "application/json",
-        ".yaml",
-        ".cdb",
-        ".inp",
-        ".gcode",
         "application/x-netcdf",
-        ".obj",
-        "text/plain",
-        ".g",
-        "application/octet-stream",  # exodus files
-        ".so",
-        ".inp",
+        "text/plain",  # yaml, cdb, inp, gcode, obj, txt
+        "application/octet-stream",  # exodus files, .so
     ]
     for file in files:
         content_type = mime.from_buffer(file.file.read(1024))  # Check only the first 1024 bytes
@@ -51,7 +43,7 @@ async def upload_files(
             log.warning("Invalid file type, got %s, expected %s", content_type, allowed_types)
             raise HTTPException(
                 status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-                detail=f"Invalid file type, got {content_type}, expected 'application/json', '.yaml', '.cdb', '.inp', '.gcode', 'application/x-netcdf', '.obj', 'text/plain', '.g', 'application/octet-stream', '.so' or '.inp'",
+                detail=f"Invalid file type, got {content_type}, expected one of {', '.join(allowed_types)}",
             )
 
     username = user_folder(request)

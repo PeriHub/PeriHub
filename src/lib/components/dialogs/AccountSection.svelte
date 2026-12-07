@@ -164,8 +164,8 @@
       >
         <p>
           This permanently deletes your account and everything you own: jobs and results, simulation
-          files, model configs and materials (also ones you shared), projects you created and your
-          API keys. It can't be undone.
+          files, model configs and materials (also ones you shared) and your API keys. It can't be
+          undone.
         </p>
         <Input
           type={confirmInput.type}

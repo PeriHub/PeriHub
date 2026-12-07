@@ -1,8 +1,8 @@
 """Teams (org sub-groups) - Phase 2.
 
-Unlike projects (any member can spin one up), teams are an org-structure
-concept - only an org admin creates them or changes membership, matching
-how a real enterprise customer would manage its own org chart.
+Teams are an org-structure concept - only an org admin creates them or
+changes membership, matching how a real enterprise customer would manage
+its own org chart.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -16,7 +16,7 @@ from ..support.db_auth import resolve_user
 from ..support.guest import reject_guest
 from ..support.rbac import require_role
 
-router = APIRouter(prefix="/teams", tags=["Project Methods"])
+router = APIRouter(prefix="/teams", tags=["Team Methods"])
 
 
 class TeamIn(BaseModel):

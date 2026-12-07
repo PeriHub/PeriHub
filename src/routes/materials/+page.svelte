@@ -75,7 +75,6 @@
       name: material.name,
       visibility,
       team_id: visibility === 'team' ? teamId : null,
-      project_id: selected?.project_id ?? null,
       tags: selected?.tags ?? [],
       source: selected?.source ?? null,
       properties: toLibraryProperties(material)

@@ -121,15 +121,6 @@ def test_teams_stay_within_the_org(client):
     assert r.status_code == 404
 
 
-def test_project_members_stay_within_the_org(client):
-    owner = _signup(client, "a@x.de")
-    foreign = _foreign_user()
-    project = client.post("/projects", json={"name": "P"}, headers=_auth(owner)).json()
-
-    r = client.post(f"/projects/{project['id']}/members", json={"user_id": foreign["user_id"]}, headers=_auth(owner))
-    assert r.status_code == 404
-
-
 def test_library_items_only_shared_into_own_teams(client):
     admin = _signup(client, "a@x.de")
     member = _signup(client, "b@x.de")

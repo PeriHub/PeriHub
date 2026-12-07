@@ -3,7 +3,7 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { GeneratePerihubModelData, GeneratePerihubModelResponse, PreviewModelData, PreviewModelResponse, ListPerihubModelsData, ListPerihubModelsResponse, AddModelData, AddModelResponse, GetPerihubModelParamsData, GetPerihubModelParamsResponse, ListPerihubModelAnalysesData, ListPerihubModelAnalysesResponse, GetPerihubModelConfigData, GetPerihubModelConfigResponse, SaveConfigData, SaveConfigResponse, GetModelData, GetModelResponse, GetPointDataData, GetPointDataResponse, GetWorkspaceFileData, GetWorkspaceFileResponse, GetPerihubInputDeckData, GetPerihubInputDeckResponse, WriteInputFileData, WriteInputFileResponse, GetOwnModelFileData, GetOwnModelFileResponse, SaveModelFileData, SaveModelFileResponse, DeleteModelFileData, DeleteModelFileResponse, UploadFilesData, UploadFilesResponse, RunPerihubSimulationData, RunPerihubSimulationResponse, DeleteModelRunsData, DeleteModelRunsResponse, GetJobFoldersData, GetJobFoldersResponse, GetStatusData, GetStatusResponse, ListPerihubRunsResponse, StreamRunLogData, StreamRunLogResponse, GetPerihubRunData, GetPerihubRunResponse, DeleteRunData, DeleteRunResponse, GetPerihubRunLogData, GetPerihubRunLogResponse, GetRunInputData, GetRunInputResponse, CancelPerihubRunData, CancelPerihubRunResponse, RenderPerihubAnalysisData, RenderPerihubAnalysisResponse, GetPlotData, GetPlotResponse, GetPerihubRunSummaryData, GetPerihubRunSummaryResponse, GetPerihubResultFileData, GetPerihubResultFileResponse, GetResultsData, GetResultsResponse, GetPointDataResultsData, GetPointDataResultsResponse, DeleteStaleUserDataData, DeleteStaleUserDataResponse, GetPublicationsResponse, GetPrognosisEnergyResponse, GetCurrentEnergyResponse, GetMyUsageResponse, GetLicenseStatusResponse, RefreshLicenseResponse, CreateGuestResponse, SignupData, SignupResponse, LoginData, LoginResponse, GetCurrentUserInfoResponse, UpdateAccountSettingsData, UpdateAccountSettingsResponse, ChangePasswordData, ChangePasswordResponse, ForgotPasswordData, ForgotPasswordResponse, ResetPasswordData, ResetPasswordResponse, DeleteAccountData, DeleteAccountResponse, ListApiKeysResponse, CreateApiKeyData, CreateApiKeyResponse, RevokeApiKeyData, RevokeApiKeyResponse, StartOidcLoginResponse, OidcCallbackData, OidcCallbackResponse, GetClusterProfileResponse, SaveClusterProfileData, SaveClusterProfileResponse, DeleteClusterProfileResponse, GenerateClusterKeyResponse, TestClusterConnectionResponse, ListLibraryItemsData, ListLibraryItemsResponse, CreateLibraryItemData, CreateLibraryItemResponse, UpdateLibraryItemData, UpdateLibraryItemResponse, DeleteLibraryItemData, DeleteLibraryItemResponse, ListProjectsResponse, CreateProjectData, CreateProjectResponse, ListProjectMembersData, ListProjectMembersResponse, AddProjectMemberData, AddProjectMemberResponse, RemoveProjectMemberData, RemoveProjectMemberResponse, ListTeamsResponse, CreateTeamData, CreateTeamResponse, AddTeamMemberData, AddTeamMemberResponse, RemoveTeamMemberData, RemoveTeamMemberResponse, GetPublicConfigResponse, AdminListUsersResponse, AdminUpdateUserData, AdminUpdateUserResponse, AdminListJobsData, AdminListJobsResponse, AdminGetUsageResponse, AdminGetSettingsResponse, AdminUpdateSettingsData, AdminUpdateSettingsResponse, AdminGetAuditLogData, AdminGetAuditLogResponse, HealthcheckHealthGetResponse, GetVersionResponse } from './types.gen';
+import type { GeneratePerihubModelData, GeneratePerihubModelResponse, PreviewModelData, PreviewModelResponse, ListPerihubModelsData, ListPerihubModelsResponse, AddModelData, AddModelResponse, GetPerihubModelParamsData, GetPerihubModelParamsResponse, ListPerihubModelAnalysesData, ListPerihubModelAnalysesResponse, GetPerihubModelConfigData, GetPerihubModelConfigResponse, SaveConfigData, SaveConfigResponse, GetModelData, GetModelResponse, GetPointDataData, GetPointDataResponse, GetWorkspaceFileData, GetWorkspaceFileResponse, GetPerihubInputDeckData, GetPerihubInputDeckResponse, WriteInputFileData, WriteInputFileResponse, GetOwnModelFileData, GetOwnModelFileResponse, SaveModelFileData, SaveModelFileResponse, DeleteModelFileData, DeleteModelFileResponse, UploadFilesData, UploadFilesResponse, RunPerihubSimulationData, RunPerihubSimulationResponse, DeleteModelRunsData, DeleteModelRunsResponse, GetJobFoldersData, GetJobFoldersResponse, GetStatusData, GetStatusResponse, ListPerihubRunsResponse, StreamRunLogData, StreamRunLogResponse, GetPerihubRunData, GetPerihubRunResponse, DeleteRunData, DeleteRunResponse, GetPerihubRunLogData, GetPerihubRunLogResponse, GetRunInputData, GetRunInputResponse, CancelPerihubRunData, CancelPerihubRunResponse, RenderPerihubAnalysisData, RenderPerihubAnalysisResponse, GetPlotData, GetPlotResponse, GetPerihubRunSummaryData, GetPerihubRunSummaryResponse, GetPerihubResultFileData, GetPerihubResultFileResponse, GetResultsData, GetResultsResponse, GetPointDataResultsData, GetPointDataResultsResponse, DeleteStaleUserDataData, DeleteStaleUserDataResponse, GetPublicationsResponse, GetPrognosisEnergyResponse, GetCurrentEnergyResponse, GetMyUsageResponse, GetLicenseStatusResponse, RefreshLicenseResponse, CreateGuestResponse, SignupData, SignupResponse, LoginData, LoginResponse, GetCurrentUserInfoResponse, UpdateAccountSettingsData, UpdateAccountSettingsResponse, ChangePasswordData, ChangePasswordResponse, ForgotPasswordData, ForgotPasswordResponse, ResetPasswordData, ResetPasswordResponse, DeleteAccountData, DeleteAccountResponse, ListApiKeysResponse, CreateApiKeyData, CreateApiKeyResponse, RevokeApiKeyData, RevokeApiKeyResponse, StartOidcLoginResponse, OidcCallbackData, OidcCallbackResponse, GetClusterProfileResponse, SaveClusterProfileData, SaveClusterProfileResponse, DeleteClusterProfileResponse, GenerateClusterKeyResponse, TestClusterConnectionResponse, ListLibraryItemsData, ListLibraryItemsResponse, CreateLibraryItemData, CreateLibraryItemResponse, UpdateLibraryItemData, UpdateLibraryItemResponse, DeleteLibraryItemData, DeleteLibraryItemResponse, ListTeamsResponse, CreateTeamData, CreateTeamResponse, AddTeamMemberData, AddTeamMemberResponse, RemoveTeamMemberData, RemoveTeamMemberResponse, GetPublicConfigResponse, AdminListUsersResponse, AdminUpdateUserData, AdminUpdateUserResponse, AdminListJobsData, AdminListJobsResponse, AdminGetUsageResponse, AdminGetSettingsResponse, AdminUpdateSettingsData, AdminUpdateSettingsResponse, AdminGetAuditLogData, AdminGetAuditLogResponse, HealthcheckHealthGetResponse, GetVersionResponse } from './types.gen';
 
 /**
  * Generate Model
@@ -1061,7 +1061,7 @@ export const resetPassword = (data: ResetPasswordData): CancelablePromise<ResetP
 /**
  * Delete My Account
  * Permanently delete the logged-in account and everything it owns: jobs (stopped, with their PeriLab results),
- * simulation files, model configs and materials (shared ones too), projects it created, team memberships and API
+ * simulation files, model configs and materials (shared ones too), team memberships and API
  * keys. Confirm with `password` (email & password accounts), `email` (OAuth accounts) or `confirm="DELETE"` (OAuth
  * accounts without an email): 401 if it doesn't match.
  * 409 for the organization's last admin.
@@ -1230,12 +1230,11 @@ export const testClusterConnection = (): CancelablePromise<TestClusterConnection
 
 /**
  * List Items
- * Shared model configs or materials (`kind`) visible to the caller, optionally filtered by name, tag or project.
+ * Shared model configs or materials (`kind`) visible to the caller, optionally filtered by name or tag.
  * @param data The data for the request.
  * @param data.kind
  * @param data.search Case-insensitive substring match on name
  * @param data.tag Exact tag match
- * @param data.projectId
  * @returns LibraryItemOut Successful Response
  * @throws ApiError
  */
@@ -1247,8 +1246,7 @@ export const listLibraryItems = (data: ListLibraryItemsData): CancelablePromise<
     },
     query: {
         search: data.search,
-        tag: data.tag,
-        project_id: data.projectId
+        tag: data.tag
     },
     errors: {
         422: 'Validation Error'
@@ -1257,7 +1255,7 @@ export const listLibraryItems = (data: ListLibraryItemsData): CancelablePromise<
 
 /**
  * Create Item
- * Share a model config or material at the given visibility; project-scoped items require project membership.
+ * Share a model config or material at the given visibility; team-scoped items require team membership.
  * @param data The data for the request.
  * @param data.kind
  * @param data.requestBody
@@ -1316,97 +1314,6 @@ export const deleteLibraryItem = (data: DeleteLibraryItemData): CancelablePromis
     path: {
         kind: data.kind,
         item_id: data.itemId
-    },
-    errors: {
-        422: 'Validation Error'
-    }
-}); };
-
-/**
- * List Projects
- * Projects the caller is a member of or that belong to their organization.
- * @returns ProjectOut Successful Response
- * @throws ApiError
- */
-export const listProjects = (): CancelablePromise<ListProjectsResponse> => { return __request(OpenAPI, {
-    method: 'GET',
-    url: '/projects'
-}); };
-
-/**
- * Create Project
- * Create a project in the caller's organization, with the caller as owner.
- * @param data The data for the request.
- * @param data.requestBody
- * @returns ProjectOut Successful Response
- * @throws ApiError
- */
-export const createProject = (data: CreateProjectData): CancelablePromise<CreateProjectResponse> => { return __request(OpenAPI, {
-    method: 'POST',
-    url: '/projects',
-    body: data.requestBody,
-    mediaType: 'application/json',
-    errors: {
-        422: 'Validation Error'
-    }
-}); };
-
-/**
- * List Members
- * A project's members and their roles; members only.
- * @param data The data for the request.
- * @param data.projectId
- * @returns MemberOut Successful Response
- * @throws ApiError
- */
-export const listProjectMembers = (data: ListProjectMembersData): CancelablePromise<ListProjectMembersResponse> => { return __request(OpenAPI, {
-    method: 'GET',
-    url: '/projects/{project_id}/members',
-    path: {
-        project_id: data.projectId
-    },
-    errors: {
-        422: 'Validation Error'
-    }
-}); };
-
-/**
- * Add Member
- * Add a user to a project or change their role; owners only.
- * @param data The data for the request.
- * @param data.projectId
- * @param data.requestBody
- * @returns MemberOut Successful Response
- * @throws ApiError
- */
-export const addProjectMember = (data: AddProjectMemberData): CancelablePromise<AddProjectMemberResponse> => { return __request(OpenAPI, {
-    method: 'POST',
-    url: '/projects/{project_id}/members',
-    path: {
-        project_id: data.projectId
-    },
-    body: data.requestBody,
-    mediaType: 'application/json',
-    errors: {
-        422: 'Validation Error'
-    }
-}); };
-
-/**
- * Remove Member
- * Remove a user from a project; owners only.
- * @param data The data for the request.
- * @param data.projectId
- * @param data.userId
- * @returns unknown Successful Response
- * @throws ApiError
- */
-export const removeProjectMember = (data: RemoveProjectMemberData): CancelablePromise<RemoveProjectMemberResponse> => { return __request(OpenAPI, {
-    method: 'DELETE',
-    url: '/projects/{project_id}/members/{user_id}',
-    path: {
-        project_id: data.projectId,
-        user_id: data.userId
     },
     errors: {
         422: 'Validation Error'

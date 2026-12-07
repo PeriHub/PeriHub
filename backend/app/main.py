@@ -18,7 +18,6 @@ from .routers import config as config_router
 from .routers import delete, docs, energy, generate, jobs, library
 from .routers import license as license_router
 from .routers import model
-from .routers import projects as projects_router
 from .routers import results
 from .routers import teams as teams_router
 from .routers import upload, usage
@@ -68,8 +67,8 @@ tags_metadata = [
         "description": "Shared model configs and materials (create, list, update, delete, search)",
     },
     {
-        "name": "Project Methods",
-        "description": "Projects (workspaces) and teams - grouping and membership for shared resources",
+        "name": "Team Methods",
+        "description": "Teams - org sub-groups for sharing model configs and materials",
     },
     {
         "name": "Config Methods",
@@ -180,7 +179,6 @@ app.include_router(api_keys_router.router)
 app.include_router(oauth_router.router)
 app.include_router(cluster_router.router)
 app.include_router(library.router)
-app.include_router(projects_router.router)
 app.include_router(teams_router.router)
 app.include_router(config_router.router)
 app.include_router(admin_router.router)

@@ -108,7 +108,6 @@ def _dogbone():
         ("put", "/workspaces/Dogbone/Default/input-deck?input_string=x", {}),
         ("post", "/results/analysis?model_name=Dogbone&analysis_id=x", {"json": {}}),
         ("get", "/library/material", {}),
-        ("get", "/projects", {}),
         ("get", "/teams", {}),
     ],
 )

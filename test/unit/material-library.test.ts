@@ -12,7 +12,6 @@ const item: LibraryItemOut = {
   owner_id: 'u1',
   org_id: 'o1',
   team_id: 't1',
-  project_id: null,
   name: 'Steel',
   visibility: 'team',
   tags: ['metal'],

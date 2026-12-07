@@ -31,7 +31,6 @@ export function libraryUpdateBody(item: LibraryItemOut, material: Material): Lib
     name: material.name,
     visibility: item.visibility as LibraryItemIn['visibility'],
     team_id: item.team_id,
-    project_id: item.project_id,
     tags: item.tags,
     source: item.source,
     properties: toLibraryProperties(material)

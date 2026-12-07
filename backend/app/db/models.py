@@ -30,6 +30,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -54,7 +55,7 @@ class Organization(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     # "trial" | "community" | "enterprise" - mirrors LicenseStatus.plan.
-    plan: Mapped[str] = mapped_column(String(32), nullable=False, default="community")
+    plan: Mapped[str] = mapped_column(String(32), nullable=False, default="community", server_default="community")
     # Last-fetched LicenseStatus.seats, cached here so a seat check doesn't
     # need a synchronous license-server round trip - refreshed alongside
     # the normal license_client cache cycle (Phase 1 wiring).
@@ -72,7 +73,7 @@ class User(Base):
     __table_args__ = (UniqueConstraint("email", name="uq_users_email"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
-    org_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True)
+    org_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True, index=True)
 
     # Nullable: guest users have neither: they're identified only by `id`.
     email: Mapped[str | None] = mapped_column(String(320), nullable=True, unique=True)
@@ -83,12 +84,12 @@ class User(Base):
     avatar_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
 
     # "local" | "oauth" | "guest"
-    auth_provider: Mapped[str] = mapped_column(String(32), nullable=False, default="local")
+    auth_provider: Mapped[str] = mapped_column(String(32), nullable=False, default="local", server_default="local")
 
     # "admin" | "developer" | "member" | "viewer" | "guest" - see support/rbac.py.
-    role: Mapped[str] = mapped_column(String(32), nullable=False, default="member")
+    role: Mapped[str] = mapped_column(String(32), nullable=False, default="member", server_default="member")
 
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
     # Account setting: email when one of their runs ends (support/job_notifications.py).
     notify_job_emails: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
 
@@ -130,7 +131,7 @@ class OAuthIdentity(Base):
     __table_args__ = (UniqueConstraint("provider", "provider_subject", name="uq_oauth_provider_subject"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
-    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
 
     # "oauth" today; kept as its own column (rather than hardcoded) so a
     # future need to distinguish upstream IdPs (Keycloak, Google, Azure
@@ -185,7 +186,7 @@ class Team(Base):
     __tablename__ = "teams"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
-    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
@@ -200,38 +201,6 @@ class TeamMembership(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     team_id: Mapped[str] = mapped_column(ForeignKey("teams.id"), nullable=False)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
-
-
-class Project(Base):
-    """A workspace grouping model configs, materials, and (later) results
-    under one roof with its own member list (Phase 2). Membership is
-    separate from org/team membership - a project can pull members across
-    teams for a specific piece of work."""
-
-    __tablename__ = "projects"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
-    org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
-    description: Mapped[str | None] = mapped_column(String(1000), nullable=True)
-    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
-
-    def __repr__(self) -> str:
-        return f"<Project {self.name}>"
-
-
-class ProjectMembership(Base):
-    __tablename__ = "project_memberships"
-    __table_args__ = (UniqueConstraint("project_id", "user_id", name="uq_project_memberships_project_user"),)
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
-    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), nullable=False)
-    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    # "owner" (can manage members, delete project) | "member" (can add/edit
-    # items in the project).
-    role: Mapped[str] = mapped_column(String(32), nullable=False, default="member")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -263,17 +232,18 @@ class JobQueueEntry(Base):
     __tablename__ = "job_queue_entries"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
-    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    org_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True)
-    project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id"), nullable=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    org_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True, index=True)
 
     model_name: Mapped[str] = mapped_column(String(255), nullable=False)
     model_folder_name: Mapped[str] = mapped_column(String(255), nullable=False)
     remotepath: Mapped[str] = mapped_column(String(1000), nullable=False)
 
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default=JOB_QUEUED)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default=JOB_QUEUED, server_default=JOB_QUEUED, index=True
+    )
     # "priority" (enterprise, "cluster_priority" feature) | "standard".
-    priority: Mapped[str] = mapped_column(String(16), nullable=False, default="standard")
+    priority: Mapped[str] = mapped_column(String(16), nullable=False, default="standard", server_default="standard")
     node_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # The PeriLab API's own job id(s) (support/perilab_api_client.py),
     # set once support/solver_backend.py's submit() actually starts the
@@ -292,12 +262,12 @@ class JobQueueEntry(Base):
     # needing them again - now that submission goes through the PeriLab API
     # instead of a pre-written script, try_run_next() needs them at dequeue
     # time, which can be well after the original request).
-    solver_args: Mapped[str] = mapped_column(String(255), nullable=False, default="")
-    num_procs: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    solver_args: Mapped[str] = mapped_column(String(255), nullable=False, default="", server_default="")
+    num_procs: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     # "-1" for a single submission, or comma-separated PeriLab-side variant
     # ids for a batch of "<model>_<id>.yaml" files - see
     # PeriLabSolverBackend.submit.
-    job_ids: Mapped[str] = mapped_column(Text, nullable=False, default="-1")
+    job_ids: Mapped[str] = mapped_column(Text, nullable=False, default="-1", server_default="-1")
 
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -317,13 +287,13 @@ class ClusterProfile(Base):
 
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     host: Mapped[str] = mapped_column(String(255), nullable=False)
-    port: Mapped[int] = mapped_column(Integer, nullable=False, default=22)
+    port: Mapped[int] = mapped_column(Integer, nullable=False, default=22, server_default="22")
     username: Mapped[str] = mapped_column(String(255), nullable=False)
     account: Mapped[str] = mapped_column(String(255), nullable=False)
     perilab_path: Mapped[str] = mapped_column(String(1000), nullable=False)
-    workdir: Mapped[str] = mapped_column(String(1000), nullable=False, default="~/perihub")
-    partition: Mapped[str] = mapped_column(String(255), nullable=False, default="")
-    time_limit: Mapped[str] = mapped_column(String(32), nullable=False, default="01:00:00")
+    workdir: Mapped[str] = mapped_column(String(1000), nullable=False, default="~/perihub", server_default="~/perihub")
+    partition: Mapped[str] = mapped_column(String(255), nullable=False, default="", server_default="")
+    time_limit: Mapped[str] = mapped_column(String(32), nullable=False, default="01:00:00", server_default="01:00:00")
     # None = ee/slurm_client.DEFAULT_TEMPLATE, so fixes to the default reach everyone who never customised it.
     job_template: Mapped[str | None] = mapped_column(Text, nullable=True)
     public_key: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -345,20 +315,21 @@ class ModelConfig(Base):
     __tablename__ = "model_configs"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    org_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True)
-    team_id: Mapped[str | None] = mapped_column(ForeignKey("teams.id"), nullable=True)
-    project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id"), nullable=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    org_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True, index=True)
+    team_id: Mapped[str | None] = mapped_column(ForeignKey("teams.id"), nullable=True, index=True)
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     config: Mapped[dict] = mapped_column(JSON, nullable=False)
-    visibility: Mapped[str] = mapped_column(String(16), nullable=False, default=VISIBILITY_PRIVATE)
+    visibility: Mapped[str] = mapped_column(
+        String(16), nullable=False, default=VISIBILITY_PRIVATE, server_default=VISIBILITY_PRIVATE
+    )
     # List[str] tags for filtering/search (support/rbac.py, routers/library.py)
     # - schemaless on purpose, matching AdminSetting's rationale: engineers
     # will want ad-hoc tags ("v2", "validated", "client-x") without a
     # migration each time a new one shows up.
-    tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
@@ -379,16 +350,17 @@ class Material(Base):
     __tablename__ = "materials"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
-    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    org_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True)
-    team_id: Mapped[str | None] = mapped_column(ForeignKey("teams.id"), nullable=True)
-    project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id"), nullable=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    org_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True, index=True)
+    team_id: Mapped[str | None] = mapped_column(ForeignKey("teams.id"), nullable=True, index=True)
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     properties: Mapped[dict] = mapped_column(JSON, nullable=False)
-    visibility: Mapped[str] = mapped_column(String(16), nullable=False, default=VISIBILITY_PRIVATE)
+    visibility: Mapped[str] = mapped_column(
+        String(16), nullable=False, default=VISIBILITY_PRIVATE, server_default=VISIBILITY_PRIVATE
+    )
     source: Mapped[str | None] = mapped_column(String(255), nullable=True)  # e.g. "user" | "PeriHub built-in" | DOI
-    tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)

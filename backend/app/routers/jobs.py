@@ -362,7 +362,6 @@ async def run_model(
             model_name,
             model_folder_name,
             remotepath,
-            project_id=None,
             solver_args=args,
             num_procs=num_procs,
             job_ids=job_ids,
