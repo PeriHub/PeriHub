@@ -142,9 +142,10 @@ test('solver and material forms follow the PeriLab schema', async ({ page }) => 
   // The materials depend on the default model (PeriHubLogo from the backend has none), so add one and check that
   // (the last): "Add material" creates an isotropic plane stress PD Solid Elastic one, "Duplicate <last>" copies
   // an isotropic default one. getByRole for the same reason as Final Time: C11 is required once anisotropic.
+  // Young's Modulus is a textbox: the schema also accepts a data file path for it.
   await page.getByRole('button', { name: /^(Add material|Duplicate )/ }).click();
   await expect(
-    page.getByRole('spinbutton', { name: "Young's Modulus", exact: true }).last()
+    page.getByRole('textbox', { name: "Young's Modulus", exact: true }).last()
   ).toBeVisible();
   await expect(page.getByRole('spinbutton', { name: 'C11', exact: true })).toHaveCount(0);
   await page
