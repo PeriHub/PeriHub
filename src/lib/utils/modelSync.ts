@@ -13,6 +13,8 @@ import { notify } from './notify';
  * leaving the previous model's config in place until a manual reset.
  */
 export function refreshModelFromBackend(modelFile: string) {
+  // An uploaded mesh's workspace (e.g. "AmPrint") isn't a model: the backend has no config or valves for it.
+  if (modelStore.modelData.model?.meshSource === 'upload') return;
   // A response arriving after the page switched workspace (/perihub -> /am) belongs to the old one.
   const workspace = modelStore.workspace;
   getPerihubModelConfig({ modelName: modelFile })

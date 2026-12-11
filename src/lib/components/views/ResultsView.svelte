@@ -44,6 +44,15 @@
 
   const modelData = $derived(modelStore.modelData);
 
+  // Height of the AM results panel below the 3D view, in % of the view; dragged/arrow-keyed on the splitter
+  // above it and remembered, like the workspace splits.
+  let rootEl = $state<HTMLDivElement>();
+  let amPanelPct = $state(Number(globalThis.localStorage?.getItem('periHubAmPanelHeight')) || 45);
+  function setAmPanel(pct: number) {
+    amPanelPct = Math.min(85, Math.max(15, pct));
+    localStorage.setItem('periHubAmPanelHeight', String(amPanelPct));
+  }
+
   const AXIS_OPTIONS = ['X', 'Y', 'Z', 'Magnitude'];
   const FILTER_OPTIONS = ['Active', 'Temperature', 'Displacements', 'Damage'];
 
@@ -61,11 +70,10 @@
   });
   let variableOptions = $state<string[]>(['Displacements', 'Damage', 'Forces', 'Temperature']);
 
-  // AM results (a Layer field): show the layers up to / only the chosen one, or the nodes of a program line
-  // range (set from the AM panel; replaces the layer range), and optionally only the HDT-critical nodes.
+  // AM results (a Layer field): show the layers up to / only the chosen one, and optionally only the
+  // HDT-critical nodes.
   let layerMode = $state<'off' | 'upTo' | 'only'>('off');
   let layer = $state(1);
-  let lineRange = $state<{ min: number; max: number } | null>(null);
   let criticalOnly = $state(false);
   let report = $state<AmReport | null>(null);
   let probe = $state<[number, number, number] | null>(null);
@@ -76,8 +84,6 @@
 
   function rangeParams() {
     if (!hasLayer) return {};
-    if (lineRange)
-      return { range_variable: 'Source_Line', range_min: lineRange.min, range_max: lineRange.max };
     if (layerMode === 'off') return {};
     return {
       range_variable: 'Layer',
@@ -343,7 +349,7 @@
   });
 </script>
 
-<div class="relative flex h-full flex-col overflow-hidden">
+<div bind:this={rootEl} class="relative flex h-full flex-col overflow-hidden">
   <div class="border-border bg-muted/30 flex flex-col gap-1 border-b px-2 py-1.5">
     <!-- Smaller buttons on narrow screens so all ten fit on one row. -->
     <div
@@ -482,14 +488,7 @@
       {#if hasLayer}
         <div>
           <Label for="results-layer-mode">Layers</Label>
-          <Select
-            id="results-layer-mode"
-            bind:value={layerMode}
-            onchange={() => {
-              lineRange = null;
-              reload();
-            }}
-          >
+          <Select id="results-layer-mode" bind:value={layerMode} onchange={reload}>
             <option value="off">All</option>
             <option value="upTo">Up to layer</option>
             <option value="only">Only layer</option>
@@ -503,24 +502,9 @@
             step="1"
             disabled={layerMode === 'off'}
             bind:value={layer}
-            oninput={() => {
-              lineRange = null;
-              debouncedReload();
-            }}
+            oninput={debouncedReload}
             class="accent-primary w-full"
           />
-          {#if lineRange}
-            <button
-              type="button"
-              class="text-primary text-xs underline"
-              onclick={() => {
-                lineRange = null;
-                reload();
-              }}
-            >
-              Clear lines {lineRange.min}-{lineRange.max}
-            </button>
-          {/if}
         </div>
         {#if hasCritical}
           <Toggle
@@ -599,7 +583,8 @@
       </Accordion.Root>
     </div>
 
-    <div class="absolute right-2 bottom-2">
+    <!-- Shrinks with the view (the AM panel below can take most of it) instead of spilling over the toolbar. -->
+    <div class="absolute right-2 bottom-2 h-56 max-h-[calc(100%-1rem)]">
       <VerticalColoredLegend min={minValue} max={maxValue} labelColor={legendLabelColor} />
     </div>
 
@@ -611,7 +596,31 @@
   </div>
 
   {#if publicConfig.amEnabled && hasLayer}
-    <div class="max-h-[45%] overflow-y-auto">
+    <div
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label="Resize AM results panel"
+      aria-valuenow={Math.round(amPanelPct)}
+      aria-valuemin={15}
+      aria-valuemax={85}
+      tabindex="0"
+      class="group flex h-2 shrink-0 cursor-row-resize items-center"
+      onpointerdown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+      onpointermove={(e) => {
+        if (!e.currentTarget.hasPointerCapture(e.pointerId) || !rootEl) return;
+        const rect = rootEl.getBoundingClientRect();
+        setAmPanel(((rect.bottom - e.clientY) / rect.height) * 100);
+      }}
+      onkeydown={(e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          setAmPanel(amPanelPct + (e.key === 'ArrowUp' ? 2 : -2));
+        }
+      }}
+    >
+      <div class="bg-border group-hover:bg-primary h-px w-full transition-colors"></div>
+    </div>
+    <div class="min-h-0 shrink-0 overflow-y-auto" style:height="{amPanelPct}%">
       <AmResultsPanel
         {report}
         runId={defaultStore.status.run_id}
@@ -619,11 +628,6 @@
         onlayer={(n) => {
           layerMode = 'only';
           layer = n;
-          lineRange = null;
-          reload();
-        }}
-        onrange={(r) => {
-          lineRange = { min: r.first_line, max: r.last_line };
           reload();
         }}
       />

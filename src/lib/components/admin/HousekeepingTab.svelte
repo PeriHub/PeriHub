@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { adminGetAuditLog, deleteStaleUserData } from '$lib/client';
+  import { adminGetAuditLog, adminListUsers, deleteStaleUserData } from '$lib/client';
   import Button from '$lib/components/ui/Button.svelte';
   import Input from '$lib/components/ui/Input.svelte';
   import Label from '$lib/components/ui/Label.svelte';
@@ -8,12 +8,38 @@
 
   let days = $state(30);
   let entries = $state<Record<string, unknown>[]>([]);
+  let limit = $state(50);
+  // Most audit entries record the user id (some the email); show the name, else the email.
+  // Ids of deleted users stay, shortened.
+  let names = $state<Record<string, string>>({});
+  const who = (u: unknown) =>
+    names[String(u)] ?? String(u).replace(/^([0-9a-f]{8})-[0-9a-f-]{27}$/, '$1…');
 
   async function loadLog() {
-    entries = await adminGetAuditLog({ limit: 200 }).catch((e) => {
+    entries = await adminGetAuditLog({ limit }).catch((e) => {
       notify.apiError(e);
       return [];
     });
+  }
+
+  async function loadUsers() {
+    const users = await adminListUsers().catch(() => []);
+    names = Object.fromEntries(
+      users.flatMap((u) => {
+        const name = u.display_name || u.email || u.id;
+        return u.email
+          ? [
+              [u.id, name],
+              [u.email, name]
+            ]
+          : [[u.id, name]];
+      })
+    );
+  }
+
+  function showMore() {
+    limit = Math.min(limit + 50, 1000);
+    loadLog();
   }
 
   async function cleanup() {
@@ -28,7 +54,10 @@
     await loadLog();
   }
 
-  onMount(loadLog);
+  onMount(() => {
+    loadLog();
+    loadUsers();
+  });
 </script>
 
 <h2 class="text-lg font-semibold">Stale user data</h2>
@@ -58,7 +87,7 @@
           <td class="py-2 pr-4 whitespace-nowrap">
             {new Date(String(entry.timestamp)).toLocaleString()}
           </td>
-          <td class="py-2 pr-4">{entry.username}</td>
+          <td class="py-2 pr-4" title={String(entry.username)}>{who(entry.username)}</td>
           <td class="py-2 pr-4">{entry.action}</td>
           <td class="py-2 pr-4">{entry.target}</td>
           <td class="py-2">{entry.result}</td>
@@ -69,3 +98,6 @@
     </tbody>
   </table>
 </div>
+{#if entries.length === limit && limit < 1000}
+  <Button variant="outline" class="mt-4" onclick={showMore}>Show more</Button>
+{/if}

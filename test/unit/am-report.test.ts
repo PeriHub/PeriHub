@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AmReport } from '../../src/lib/client';
-import {
-  layerSeries,
-  reportSummary,
-  sourceWindow,
-  worstLayers
-} from '../../src/lib/utils/am-report';
+import { layerSeries, reportSummary } from '../../src/lib/utils/am-report';
 
 const report = (layers: AmReport['layers']): AmReport => ({
   layers,
@@ -53,44 +48,5 @@ describe('reportSummary', () => {
       '100 nodes · 1 layers · 0.0 % flagged'
     );
     expect(reportSummary(report([]))).toBe('0 nodes · 0 layers · 0.0 % flagged');
-  });
-});
-
-describe('worstLayers', () => {
-  const r = report([
-    { layer: 1, nodes: 100, flagged: 100, max_exceedance: 5 },
-    { layer: 2, nodes: 100, flagged: 100, max_exceedance: 9 },
-    { layer: 3, nodes: 100, flagged: 50, max_exceedance: 20 },
-    { layer: 4, nodes: 100, flagged: 0, max_exceedance: 0 }
-  ]);
-
-  it('ranks by flagged share, exceedance breaking ties, and leaves out unflagged layers', () => {
-    expect(worstLayers(r, 'flagged')).toEqual([
-      { layer: 2, value: 100 },
-      { layer: 1, value: 100 },
-      { layer: 3, value: 50 }
-    ]);
-  });
-
-  it('ranks by exceedance and keeps only the first n', () => {
-    expect(worstLayers(r, 'exceedance', 2)).toEqual([
-      { layer: 3, value: 20 },
-      { layer: 2, value: 9 }
-    ]);
-  });
-});
-
-describe('sourceWindow', () => {
-  const lines = Array.from({ length: 20 }, (_, i) => `L${i + 1}`);
-
-  it('adds context and numbers from 1', () => {
-    const w = sourceWindow(lines, 10, 11, 2);
-    expect(w.start).toBe(8);
-    expect(w.text.split('\n')).toEqual(['L8', 'L9', 'L10', 'L11', 'L12', 'L13']);
-  });
-
-  it('clamps at the file start and end', () => {
-    expect(sourceWindow(lines, 1, 2, 5).start).toBe(1);
-    expect(sourceWindow(lines, 19, 20, 5).text.split('\n').at(-1)).toBe('L20');
   });
 });

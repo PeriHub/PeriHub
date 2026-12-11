@@ -31,6 +31,8 @@ from .jobs import _can_view_entry, _latest_entry
 matplotlib.use("Agg")  # analyses render in worker threads; never an interactive backend
 import matplotlib.pyplot as plt  # noqa: E402
 
+PLOT_STYLE = os.path.join(os.path.dirname(loader.__file__), "perihub.mplstyle")
+
 router = APIRouter(prefix="/results", tags=["Results Methods"])
 
 
@@ -113,7 +115,9 @@ def run_analysis(
     }
     ctx = AnalysisContext(params, analysis_params, result_dir, model_name, body.data)
     try:
-        return Response(content=analysis_png(fn(ctx), result_dir), media_type="image/png")
+        # The style is read both when the axes are created and when they're drawn, so it wraps both.
+        with plt.style.context(PLOT_STYLE):
+            return Response(content=analysis_png(fn(ctx), result_dir), media_type="image/png")
     except Exception as e:
         log.warning("Analysis %s of %s failed: %s", analysis_id, model_name, e)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"{type(e).__name__}: {e}")

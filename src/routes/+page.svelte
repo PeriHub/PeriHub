@@ -106,9 +106,9 @@
         Peridynamics,<br />in your browser
       </h1>
       <p class="dark:text-muted-foreground mt-6 max-w-xl text-lg text-balance text-[#10191D]/75">
-        Source-available platform for building and running peridynamic simulations: fracture and
-        damage, heat transfer, thermo-mechanics and additive manufacturing. Static or dynamic
-        solvers, your own material models.
+        Build and run peridynamic simulations of fracture and damage, heat transfer,
+        thermo-mechanics and additive manufacturing, solved by PeriLab.jl. Static or dynamic
+        solvers, your own material models, and the full source on GitHub.
       </p>
       <div class="mt-8 flex flex-wrap gap-3">
         <a

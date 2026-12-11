@@ -1,19 +1,25 @@
 <script lang="ts" module>
-  // Same brand palette already used for the old Plotly series colours.
-  export const PALETTE = [
-    '#00658b',
-    '#d2ae3d',
-    '#82a043',
-    '#666666',
-    '#3b98cb',
-    '#f2cd51',
-    '#a6bf51',
-    '#858585'
-  ];
+  // Fixed order, checked for colour-blind separation and contrast on the light and dark surfaces
+  // (dataviz validate_palette.js). Keep in sync with backend/app/support/model/perihub.mplstyle.
+  export const PALETTE = ['#0a6e9e', '#c08a12', '#7a5bb0', '#4f8a2e', '#c2417f', '#6b6f12'];
+
+  // LayerChart's own default styling leans on @layerstack/tailwind's design tokens (surface-*, color-primary as a
+  // bare HSL triplet), which this app's OKLCH-based theme doesn't define, so axis/grid/tooltip would otherwise render
+  // with no visible color at all. Overriding with this app's own tokens throughout instead.
+  // "Quiet grid" style, shared by every chart in the app: no axis lines or ticks, only the grid both ways.
+  export const axisClasses = {
+    rule: 'hidden',
+    tick: 'hidden',
+    tickLabel: 'fill-muted-foreground font-mono text-[10px]',
+    label: 'fill-muted-foreground text-xs'
+  };
+  export const gridClasses = { line: 'stroke-border/60' };
+  export const tooltipRootClass =
+    'rounded-md border border-border bg-popover text-popover-foreground shadow-md px-2 py-1.5 text-xs';
 </script>
 
 <script lang="ts">
-  import { LineChart } from 'layerchart';
+  import { Area, Circle, LineChart, Text } from 'layerchart';
   import { formatNumber } from '$lib/utils/number-format';
 
   interface Series {
@@ -62,22 +68,19 @@
     }))
   );
 
-  // LayerChart's own default styling leans on @layerstack/tailwind's design
-  // tokens (surface-*, color-primary as a bare HSL triplet), which this
-  // app's OKLCH-based theme doesn't define, so axis/grid/tooltip would
-  // otherwise render with no visible color at all. Overriding with this
-  // app's own tokens throughout instead.
-  const axisClasses = {
-    rule: 'stroke-border',
-    tick: 'stroke-border',
-    tickLabel: 'fill-muted-foreground text-[10px]',
-    label: 'fill-muted-foreground text-xs'
-  };
-
   // Plain numbers where they read well, scientific where output spans orders of magnitude (see formatNumber).
   const tickFormat = (value: unknown) => formatNumber(value, 4);
   // The tooltip is for reading values - layerchart's default rounds small ones to 0.0.
   const tooltipFormat = (value: unknown) => formatNumber(value, 5);
+
+  // The leading visible series is filled down to 0 and its largest |y| marked: the value people look for (peak
+  // force, max). "Visible" so both follow the legend toggles.
+  type Point = { x: number; y: number };
+  const peakOf = (data: Point[]) =>
+    data.reduce<Point | undefined>(
+      (best, p) => (Number.isFinite(p.y) && (!best || Math.abs(p.y) > Math.abs(best.y)) ? p : best),
+      undefined
+    );
 
   const showLegend = $derived(legend && series.length > 1);
   // Wide left side for scientific ticks ("1.2e+5"); the bottom fits ticks plus the x-axis title. The legend sits
@@ -102,6 +105,10 @@
     series={lcSeries}
     legend={showLegend}
     points={false}
+    rule={false}
+    yPadding={[0, 24]}
+    xPadding={[0, 6]}
+    grid={{ x: true, y: true }}
     ontooltipclick={(_e, { data }) => onxclick?.(Number(data?.x))}
     bind:xDomain
     padding={chartPadding}
@@ -118,8 +125,8 @@
     props={{
       xAxis: { label: xLabel, classes: axisClasses, format: tickFormat, tickOcclusion: true },
       yAxis: { label: yLabel, classes: axisClasses, format: tickFormat, tickOcclusion: true },
-      grid: { class: 'stroke-border/40' },
-      rule: { class: 'stroke-border' },
+      grid: { classes: gridClasses },
+      spline: { strokeWidth: 2 },
       legend: {
         placement: 'top',
         classes: { root: 'text-xs shrink-0', label: 'text-muted-foreground text-xs' }
@@ -128,10 +135,37 @@
         header: { format: tooltipFormat },
         item: { format: tooltipFormat },
         root: {
-          class:
-            'rounded-md border border-border bg-popover text-popover-foreground shadow-md px-2 py-1.5 text-xs'
+          class: tooltipRootClass
         }
       }
     }}
-  />
+  >
+    <svelte:fragment slot="belowMarks" let:visibleSeries>
+      {@const lead = visibleSeries[0] as (typeof lcSeries)[number] | undefined}
+      {#if lead}
+        <Area data={lead.data} y0={() => 0} y1="y" fill={lead.color} fillOpacity={0.12} />
+      {/if}
+    </svelte:fragment>
+    <svelte:fragment slot="aboveMarks" let:xScale let:yScale let:width let:visibleSeries>
+      {@const lead = visibleSeries[0] as (typeof lcSeries)[number] | undefined}
+      {@const peak = lead && peakOf(lead.data)}
+      {#if peak}
+        {@const nearRight = xScale(peak.x) > width - 80}
+        <Circle
+          cx={xScale(peak.x)}
+          cy={yScale(peak.y)}
+          r={4.5}
+          class="fill-background stroke-2"
+          stroke={lead?.color}
+        />
+        <Text
+          x={xScale(peak.x) + (nearRight ? -8 : 8)}
+          y={yScale(peak.y) - 8}
+          textAnchor={nearRight ? 'end' : 'start'}
+          value="max {tickFormat(peak.y)}"
+          class="fill-foreground font-mono text-[11px]"
+        />
+      {/if}
+    </svelte:fragment>
+  </LineChart>
 </div>

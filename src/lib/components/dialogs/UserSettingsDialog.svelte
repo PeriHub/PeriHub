@@ -74,12 +74,13 @@
   }
 </script>
 
-{#snippet versionRow(label: string, current?: string, latest?: string)}
+{#snippet versionRow(label: string, version?: string, latest?: string)}
+  {@const current = version === 'unknown' ? undefined : version}
   <div class="flex items-center justify-between gap-4">
     <dt class="text-muted-foreground">{label}</dt>
     <dd class="flex items-center gap-2 font-medium">
       {current ?? '—'}
-      {#if isOutdated(current, latest)}
+      {#if current && isOutdated(current, latest)}
         <span
           class="bg-warning/20 text-warning-foreground rounded-full px-2 py-0.5 text-xs"
           title={`Latest: ${latest}`}

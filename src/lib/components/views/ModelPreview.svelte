@@ -279,7 +279,7 @@
 >
   {#if uploaded}
     <p class="text-muted-foreground text-sm">
-      Uploaded meshes have no preview here — see the Model tab.
+      Uploaded meshes have no preview here. They show in the Model tab once the mesh is ready.
     </p>
   {:else if cloud && box && cloud.x.length}
     <svg

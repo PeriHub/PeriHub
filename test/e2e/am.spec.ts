@@ -231,16 +231,6 @@ test('a result with a Layer field gets the layer slider, critical toggle and AM 
 
   await page.getByLabel('Critical nodes only').check();
   await expect.poll(() => urls.some((u) => /filter=HDT(\+|%20)Critical/.test(u))).toBe(true);
-
-  await panel.getByRole('button', { name: /Lines 3-4/ }).click();
-  await expect
-    .poll(() =>
-      urls.some(
-        (u) =>
-          /range_variable=Source_Line/.test(u) && /range_min=3/.test(u) && /range_max=4/.test(u)
-      )
-    )
-    .toBe(true);
 });
 
 test('a result without a Layer field looks like before', async ({ page }) => {

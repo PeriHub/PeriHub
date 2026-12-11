@@ -1,0 +1,42 @@
+# PeriHub "quiet grid" plot style, applied to every @analysis image (routers/results.py) so
+# they match the app's charts (src/lib/components/views/SeriesLineChart.svelte).
+# Series colours: same fixed order as SeriesLineChart's PALETTE.
+axes.prop_cycle: cycler('color', ['0a6e9e', 'c08a12', '7a5bb0', '4f8a2e', 'c2417f', '6b6f12'])
+
+figure.figsize: 8, 4.5
+figure.facecolor: white
+savefig.facecolor: white
+
+# No axis lines or ticks, a light grid both ways
+axes.spines.left: False
+axes.spines.right: False
+axes.spines.top: False
+axes.spines.bottom: False
+axes.grid: True
+axes.grid.axis: both
+axes.axisbelow: True
+grid.color: e3e7eb
+grid.linewidth: 0.8
+xtick.major.size: 0
+ytick.major.size: 0
+xtick.minor.size: 0
+ytick.minor.size: 0
+xtick.major.pad: 6
+ytick.major.pad: 6
+
+# Recessive text
+text.color: 1f2933
+axes.labelcolor: 1f2933
+axes.titlecolor: 1f2933
+xtick.color: 5b6670
+ytick.color: 5b6670
+font.size: 10
+axes.titlesize: 11
+axes.titlelocation: left
+axes.labelsize: 10
+
+lines.linewidth: 2
+lines.markersize: 6
+axes.xmargin: 0
+legend.frameon: False
+legend.fontsize: 9

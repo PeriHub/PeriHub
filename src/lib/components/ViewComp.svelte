@@ -33,14 +33,20 @@
       viewStore.viewId === 'plotly'
   );
 
+  // /am always runs an uploaded G-code mesh, which the preview can't draw.
+  const showPreview = $derived(modelStore.workspace !== 'am');
+  const fallbackView = $derived(showPreview ? 'image' : 'jobs');
+
   // A status refresh says the open tab has no files (other folder, failed
   // run) - fall back to the preview unless they are still being produced.
   $effect(() => {
     const view = untrack(() => viewStore.viewId);
     if (view === 'model' && !modelReady && !untrack(() => viewStore.modelLoading)) {
-      viewStore.viewId = 'image';
+      viewStore.viewId = fallbackView;
     } else if (view === 'results' && !resultsReady && !status.submitted) {
-      viewStore.viewId = 'image';
+      viewStore.viewId = fallbackView;
+    } else if (view === 'image' && !showPreview) {
+      viewStore.viewId = fallbackView;
     }
   });
 
@@ -57,7 +63,9 @@
     <Tabs.List
       class="border-border bg-muted/40 flex justify-between overflow-x-auto border-b md:flex-wrap md:justify-center md:gap-x-6"
     >
-      <Tabs.Trigger value="image" class={tabClass}>Preview</Tabs.Trigger>
+      {#if showPreview}
+        <Tabs.Trigger value="image" class={tabClass}>Preview</Tabs.Trigger>
+      {/if}
       {#if showModel}
         <Tabs.Trigger value="model" class={tabClass}>Model</Tabs.Trigger>
       {/if}
@@ -80,15 +88,17 @@
     </Tabs.List>
 
     <div class="flex-1 overflow-auto">
-      <Tabs.Content value="image" class="h-full">
-        <!-- Mid-switch, config/valves may still belong to the previous model. -->
-        <ModelPreview
-          modelName={modelStore.selectedModel.file}
-          data={modelStore.modelData}
-          valves={modelStore.modelParams}
-          paused={modelNeedsRefresh(modelStore.selectedModel.file)}
-        />
-      </Tabs.Content>
+      {#if showPreview}
+        <Tabs.Content value="image" class="h-full">
+          <!-- Mid-switch, config/valves may still belong to the previous model. -->
+          <ModelPreview
+            modelName={modelStore.selectedModel.file}
+            data={modelStore.modelData}
+            valves={modelStore.modelParams}
+            paused={modelNeedsRefresh(modelStore.selectedModel.file)}
+          />
+        </Tabs.Content>
+      {/if}
       <Tabs.Content value="model" class="h-full"><ModelView /></Tabs.Content>
       {#if showCad}
         <Tabs.Content value="cad" class="h-full"><CadView /></Tabs.Content>
