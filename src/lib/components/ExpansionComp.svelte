@@ -101,7 +101,7 @@
   <Accordion.Root type="multiple" bind:value={openPanels}>
     {#each panelGroups as group (group.key)}
       <div
-        class="border-border bg-muted text-muted-foreground sticky top-0 z-10 flex items-center border-b px-4 py-1.5 text-xs font-semibold tracking-wide uppercase"
+        class="border-border bg-muted text-muted-foreground sticky top-0 z-10 flex items-center border-b px-4 py-1.5 text-sm font-medium"
       >
         <span class="flex-1">{group.label}</span>
         <span

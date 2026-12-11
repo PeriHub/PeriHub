@@ -59,7 +59,7 @@
 </script>
 
 <section class="border-border mt-4 border-t pt-3">
-  <h3 class="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">API keys</h3>
+  <h3 class="text-muted-foreground mb-2 text-sm font-medium">API keys</h3>
 
   {#if newKey}
     <div class="bg-warning/20 mb-3 rounded-md px-3 py-2 text-sm">

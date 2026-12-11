@@ -151,7 +151,7 @@
   </p>
 {/each}
 {#if optional.length}
-  <p class="text-muted-foreground pt-1 text-xs font-medium tracking-wide uppercase">Optional</p>
+  <p class="text-muted-foreground pt-1 text-sm font-medium">Optional</p>
   <div class="flex flex-wrap items-start gap-3">
     {#each optional as key (key)}{@render field(key, offered.props[key]!)}{/each}
   </div>

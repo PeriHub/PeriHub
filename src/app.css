@@ -33,6 +33,24 @@
 }
 
 /*
+ * The two files as one family, so font-medium..bold pick the real Roman face
+ * instead of the browser faking bold on Light (there is no Frutiger Bold).
+ */
+@font-face {
+  font-family: 'Frutiger';
+  src: url('/fonts/Frutiger/Frutiger-Light.TTF') format('truetype');
+  font-weight: 300 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Frutiger';
+  src: url('/fonts/Frutiger/Frutiger-Roman.TTF') format('truetype');
+  font-weight: 500 900;
+  font-display: swap;
+}
+
+/*
  * PeriHub brand tokens — carried over from the old
  * quasar.variables.scss ($primary/$secondary/$accent) and re-expressed
  * as OKLCH so light/dark mode stay perceptually consistent.
@@ -147,8 +165,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans:
-    'Frutiger Light', 'Frutiger Roman', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Frutiger', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Frutiger Roman', 'Frutiger Light', ui-sans-serif, system-ui, sans-serif;
   /* Log, code and text editor stay monospaced (columns, cursor overlay in CodeBlock). */
   --font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
@@ -165,5 +182,6 @@
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    font-synthesis-weight: none;
   }
 }

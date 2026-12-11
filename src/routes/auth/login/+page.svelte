@@ -113,8 +113,8 @@
   }
 
   const titles = {
-    login: ['Log in', 'Welcome back to PeriHub.'],
-    signup: ['Create an account', 'Set up your PeriHub account.'],
+    login: ['Log in', 'With your PeriHub email and password'],
+    signup: ['Create an account', 'Set up your PeriHub account'],
     forgot: ['Reset your password', "Enter your account's email and we'll send you a link."]
   };
 </script>

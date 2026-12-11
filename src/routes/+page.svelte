@@ -102,17 +102,13 @@
     class="mx-auto grid max-w-6xl items-center gap-10 px-6 pt-14 pb-16 sm:pt-20 lg:grid-cols-[1fr_26rem]"
   >
     <div>
-      <h1
-        class="font-display text-5xl leading-[0.95] font-extrabold tracking-tight sm:text-7xl"
-        style="font-stretch: 125%"
-      >
-        Peridynamics,<br />in your browser.
+      <h1 class="font-display text-5xl leading-[0.95] font-normal tracking-tight sm:text-7xl">
+        Peridynamics,<br />in your browser
       </h1>
       <p class="dark:text-muted-foreground mt-6 max-w-xl text-lg text-balance text-[#10191D]/75">
-        PeriHub is a source-available web-based platform for building and running peridynamic
-        simulations, giving engineers and researchers an accessible way to simulate fracture and
-        damage, heat transfer, thermo-mechanics or additive manufacturing processes, with static or
-        dynamic solvers and your own material models.
+        Source-available platform for building and running peridynamic simulations: fracture and
+        damage, heat transfer, thermo-mechanics and additive manufacturing. Static or dynamic
+        solvers, your own material models.
       </p>
       <div class="mt-8 flex flex-wrap gap-3">
         <a
@@ -134,9 +130,7 @@
   </section>
 
   <section class="mx-auto max-w-6xl px-6 pb-16" aria-labelledby="models-heading">
-    <h2 id="models-heading" class="font-mono text-xs tracking-widest uppercase opacity-60">
-      Models
-    </h2>
+    <h2 id="models-heading" class="font-mono text-sm opacity-60">Models</h2>
     <ul
       class="dark:bg-border mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-[#10191D]/10 sm:grid-cols-4 lg:grid-cols-7"
     >
@@ -189,14 +183,14 @@
 
   <section class="bg-[#0B3A4A] text-[#E8EDEE]" aria-labelledby="workflow-heading">
     <div class="mx-auto max-w-6xl px-6 py-14">
-      <h2 id="workflow-heading" class="font-mono text-xs tracking-widest text-[#D2AE3D] uppercase">
+      <h2 id="workflow-heading" class="font-mono text-sm text-[#D2AE3D]">
         From specimen to crack path
       </h2>
       <ol class="mt-6 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
         {#each steps as [title, text], i (title)}
           <li class="border-t border-white/20 pt-4">
             <span class="font-mono text-sm text-[#D2AE3D]">{i + 1}</span>
-            <h3 class="mt-1 text-lg font-semibold">{title}</h3>
+            <h3 class="mt-1 text-lg font-normal">{title}</h3>
             <p class="mt-2 text-sm text-white/70">{text}</p>
           </li>
         {/each}
@@ -207,7 +201,7 @@
   <section class="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-3">
     {#each links as { group, items } (group)}
       <div>
-        <h2 class="font-mono text-xs tracking-widest uppercase opacity-60">{group}</h2>
+        <h2 class="font-mono text-sm opacity-60">{group}</h2>
         <ul class="mt-3 space-y-2">
           {#each items as item (item.href)}
             <li>

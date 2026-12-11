@@ -171,9 +171,7 @@
 
       <!-- Usage & plan -->
       <section class="border-border mt-4 border-t pt-3">
-        <h3 class="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
-          Usage & plan
-        </h3>
+        <h3 class="text-muted-foreground mb-2 text-sm font-medium">Usage & plan</h3>
         <dl class="space-y-1.5 text-sm">
           {#if license}
             <div class="flex justify-between gap-4">
@@ -217,9 +215,7 @@
 
       <!-- System -->
       <section class="border-border mt-4 border-t pt-3">
-        <h3 class="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
-          System
-        </h3>
+        <h3 class="text-muted-foreground mb-2 text-sm font-medium">System</h3>
         <dl class="space-y-1.5 text-sm">
           {@render versionRow('PeriHub', version.current, version.latest)}
           {@render versionRow('PeriLab', version.perilab_current, version.perilab_latest)}

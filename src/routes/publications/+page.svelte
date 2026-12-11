@@ -87,10 +87,7 @@
 <div class="bg-background text-foreground">
   <div class="mx-auto max-w-6xl px-6 pt-12 pb-20 sm:pt-16">
     <header class="max-w-2xl">
-      <h1
-        class="font-display text-3xl leading-none font-extrabold tracking-tight sm:text-4xl"
-        style="font-stretch: 125%"
-      >
+      <h1 class="font-display text-3xl leading-none font-normal tracking-tight sm:text-4xl">
         Publications
       </h1>
       <p class="text-muted-foreground mt-3 text-balance">
@@ -131,7 +128,7 @@
               aria-labelledby="year-{year}-heading"
               class="border-border scroll-mt-6 border-t py-6 first:border-t-0 first:pt-0"
             >
-              <h2 id="year-{year}-heading" class="text-primary font-mono text-sm tracking-wide">
+              <h2 id="year-{year}-heading" class="text-primary font-mono text-sm tabular-nums">
                 {year}
               </h2>
               <ul class="divide-border mt-2 divide-y">

@@ -4,7 +4,7 @@
   import StiffnessCard from '$lib/components/tools/StiffnessCard.svelte';
   import AmplitudeCard from '$lib/components/tools/AmplitudeCard.svelte';
 
-  // Each tool is labelled by what goes in and what comes out; the index repeats it.
+  // Each tool is labelled in the index by what goes in and what comes out.
   const tools = [
     {
       id: 'units',
@@ -44,10 +44,7 @@
 <div class="bg-background text-foreground">
   <div class="mx-auto max-w-6xl px-6 pt-12 pb-20 sm:pt-16">
     <header class="max-w-2xl">
-      <h1
-        class="font-display text-3xl leading-none font-extrabold tracking-tight sm:text-4xl"
-        style="font-stretch: 125%"
-      >
+      <h1 class="font-display text-3xl leading-none font-normal tracking-tight sm:text-4xl">
         Tools
       </h1>
       <p class="text-muted-foreground mt-3 text-balance">
@@ -84,8 +81,7 @@
             aria-labelledby="{t.id}-heading"
             class="border-border scroll-mt-6 border-t py-10 first:border-t-0 first:pt-0"
           >
-            <p class="dark:text-primary font-mono text-xs tracking-wide text-[#00658B]">{t.io}</p>
-            <h2 id="{t.id}-heading" class="mt-1 text-2xl font-semibold tracking-tight">
+            <h2 id="{t.id}-heading" class="text-2xl font-medium tracking-tight">
               {t.title}
             </h2>
             <p class="text-muted-foreground mt-1 mb-5">{t.text}</p>

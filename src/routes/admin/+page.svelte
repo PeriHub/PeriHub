@@ -16,12 +16,7 @@
 
 <div class="bg-background text-foreground">
   <div class="mx-auto max-w-6xl px-6 pt-12 pb-20 sm:pt-16">
-    <h1
-      class="font-display text-3xl leading-none font-extrabold tracking-tight sm:text-4xl"
-      style="font-stretch: 125%"
-    >
-      Admin
-    </h1>
+    <h1 class="font-display text-3xl leading-none font-normal tracking-tight sm:text-4xl">Admin</h1>
 
     {#if authStore.role !== 'admin'}
       <p class="text-muted-foreground mt-3">This page is only available to admins.</p>

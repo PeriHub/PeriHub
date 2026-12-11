@@ -81,7 +81,7 @@
 </script>
 
 <section class="border-border mt-4 border-t pt-3">
-  <h3 class="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">Account</h3>
+  <h3 class="text-muted-foreground mb-2 text-sm font-medium">Account</h3>
 
   {#if canNotify}
     <div class="mb-3">

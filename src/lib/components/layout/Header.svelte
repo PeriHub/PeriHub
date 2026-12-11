@@ -14,8 +14,6 @@
     User,
     HelpCircle,
     MoreVertical,
-    Award,
-    Clock,
     ExternalLink,
     LogIn
   } from 'lucide-svelte';
@@ -75,14 +73,6 @@
   }
 
   const planLabel = $derived(plan.charAt(0).toUpperCase() + plan.slice(1));
-  const planColor = $derived(
-    plan === 'enterprise'
-      ? 'border-accent bg-accent text-accent-foreground'
-      : plan === 'trial'
-        ? 'bg-warning/25 text-warning'
-        : 'bg-white/15'
-  );
-  const PlanIcon = $derived(plan === 'enterprise' ? Award : plan === 'trial' ? Clock : Leaf);
 
   onMount(fetchPlan);
 
@@ -158,14 +148,13 @@
       <!-- Plan / licensing indicator, backed by the real /license/status endpoint. -->
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
-        class="hidden rounded-full px-3 py-1.5 text-xs font-medium hover:brightness-110 sm:flex {planColor}"
+        class="hidden px-2 text-xs text-inherit opacity-80 hover:bg-white/10 hover:text-inherit hover:opacity-100 sm:flex"
         onclick={() => (dialogPlan = true)}
         title="Plan & licensing"
         aria-label={`Current plan: ${planLabel}. Open plan and licensing details`}
       >
-        <PlanIcon class="h-3.5 w-3.5" />
         {planLabel}
       </Button>
 
@@ -197,9 +186,9 @@
         aria-pressed={defaultStore.saveEnergy}
       >
         {#if defaultStore.saveEnergy}
-          <Leaf class="h-5 w-5 text-green-300" />
+          <Leaf class="h-5 w-5" />
         {:else}
-          <Zap class="h-5 w-5 text-yellow-300" />
+          <Zap class="h-5 w-5" />
         {/if}
       </Button>
 

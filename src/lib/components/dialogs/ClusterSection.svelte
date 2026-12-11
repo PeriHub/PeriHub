@@ -102,7 +102,7 @@
 </script>
 
 <section class="border-border mt-4 border-t pt-3">
-  <h3 class="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">Cluster</h3>
+  <h3 class="text-muted-foreground mb-2 text-sm font-medium">Cluster</h3>
   <p class="text-muted-foreground mb-3 text-xs">
     Run jobs on a Slurm cluster with your own login and account. PeriHub connects over SSH with a
     key it generates for you.
