@@ -1,5 +1,6 @@
 from backend.app.support import solver_backend
 from backend.app.support.file_handler import FileHandler
+from backend.app.support.perilab_api_client import PeriLabApiError
 
 
 class _Client:
@@ -47,6 +48,27 @@ def test_fetch_external_results_keeps_traffic_down(monkeypatch, tmp_path):
     solver_backend.drop_result_cache("j1")
     assert not (tmp_path / "_external/j1").exists() and not (tmp_path / "_external/j1.json").exists()
     assert folder.endswith("j1")
+
+
+def test_failed_download_of_finished_run_is_retried_later(monkeypatch, tmp_path):
+    monkeypatch.setattr(FileHandler, "get_local_simulation_path", staticmethod(lambda: str(tmp_path)))
+    client = _Client()
+    solver_backend.fetch_external_results(client, "j1", finished=False)  # first copy while running
+    real_download, client.version = client.download_file, "v2"
+
+    def broken(job_id, name, dest, known_version=None):
+        raise PeriLabApiError("broke off")
+
+    client.download_file = broken
+    solver_backend.fetch_external_results(client, "j1", finished=True)  # finished, but the download breaks
+    assert (tmp_path / "_external/j1/Dogbone.e").read_text() == "Dogbone.e v1"  # previous copy kept
+
+    client.download_file = real_download
+    solver_backend.fetch_external_results(client, "j1", finished=True)  # right after a failure: throttled
+    assert (tmp_path / "_external/j1/Dogbone.e").read_text() == "Dogbone.e v1"
+    monkeypatch.setattr(solver_backend, "EXTERNAL_REFRESH_SECONDS", 0)
+    solver_backend.fetch_external_results(client, "j1", finished=True)  # not marked complete: synced again
+    assert (tmp_path / "_external/j1/Dogbone.e").read_text() == "Dogbone.e v2"
 
 
 class _BatchClient:

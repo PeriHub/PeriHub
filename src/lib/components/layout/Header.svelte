@@ -23,12 +23,17 @@
   import { bus } from '$lib/utils/bus';
   import { getLicenseStatus } from '$lib/client';
   import { authStore } from '$lib/stores/auth-store.svelte';
+  import { publicConfig } from '$lib/config';
   import { leaveGuestSession } from '$lib/auth/oauth';
   import UserSettingsDialog from '$lib/components/dialogs/UserSettingsDialog.svelte';
   import PlanDialog from '$lib/components/dialogs/PlanDialog.svelte';
 
   const navItems = $derived([
     { href: '/perihub', label: 'PeriHub' },
+    // `ready` is set once publicConfig (not reactive) has loaded.
+    ...(authStore.ready && publicConfig.amEnabled && !authStore.isGuest
+      ? [{ href: '/am', label: 'AM' }]
+      : []),
     // Shown to everyone: without an account these pages show what signing up unlocks (AccountTeaser).
     { href: '/models', label: 'Models' },
     { href: '/materials', label: 'Materials' },

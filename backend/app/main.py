@@ -9,6 +9,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.security import APIKeyHeader, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 
+from .ee import am as am_router
 from .ee import cluster as cluster_router  # also registers the "cluster" solver
 from .ee import oauth as oauth_router
 from .routers import admin as admin_router
@@ -17,10 +18,10 @@ from .routers import auth as auth_router
 from .routers import config as config_router
 from .routers import delete, docs, energy, generate, jobs, library
 from .routers import license as license_router
-from .routers import model
-from .routers import results
+from .routers import model, results
 from .routers import teams as teams_router
 from .routers import upload, usage
+from .support import netcdf_lock  # noqa: F401 - serializes every Exodus read (netCDF4 is not thread-safe)
 from .support.base_models import VersionData
 from .support.file_handler import FileHandler
 from .support.globals import (
@@ -178,6 +179,7 @@ app.include_router(auth_router.router)
 app.include_router(api_keys_router.router)
 app.include_router(oauth_router.router)
 app.include_router(cluster_router.router)
+app.include_router(am_router.router)
 app.include_router(library.router)
 app.include_router(teams_router.router)
 app.include_router(config_router.router)

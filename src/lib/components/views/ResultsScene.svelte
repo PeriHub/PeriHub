@@ -17,9 +17,10 @@ is not one - it's Canvas's parent.
     resolution: number;
     minValue: number;
     maxValue: number;
+    onpick?: (position: [number, number, number]) => void;
   }
 
-  let { points, values, radius, resolution, minValue, maxValue }: Props = $props();
+  let { points, values, radius, resolution, minValue, maxValue, onpick }: Props = $props();
 
   let scene: Scene | undefined = $state();
 
@@ -38,5 +39,5 @@ is not one - it's Canvas's parent.
 </script>
 
 <Canvas>
-  <Scene bind:this={scene} {points} {values} {radius} {resolution} {minValue} {maxValue} />
+  <Scene bind:this={scene} {points} {values} {radius} {resolution} {minValue} {maxValue} {onpick} />
 </Canvas>

@@ -39,6 +39,7 @@ interface PublicConfigResponse {
   default_solver: 'local' | 'external';
   cluster_solver: boolean;
   cluster_hosts: string[];
+  am_enabled: boolean;
 }
 
 /**
@@ -59,7 +60,9 @@ export const publicConfig = {
   defaultSolver: 'local' as 'local' | 'external',
   // Slurm cluster jobs with the user's own login (enterprise); the hosts an admin allowed.
   clusterSolver: false,
-  clusterHosts: [] as string[]
+  clusterHosts: [] as string[],
+  // The AM page (enterprise, licensed).
+  amEnabled: false
 };
 
 let loaded = false;
@@ -87,6 +90,7 @@ export async function loadPublicConfig(): Promise<void> {
     publicConfig.externalSolver = data.external_solver ?? false;
     publicConfig.defaultSolver = data.default_solver ?? 'local';
     publicConfig.clusterSolver = data.cluster_solver ?? false;
+    publicConfig.amEnabled = data.am_enabled ?? false;
     publicConfig.clusterHosts = data.cluster_hosts ?? [];
     loaded = true;
   } catch (error) {

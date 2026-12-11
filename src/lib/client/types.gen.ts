@@ -87,6 +87,14 @@ export type AdminUserUpdate = {
     is_active?: boolean | null;
 };
 
+export type AmReport = {
+    layers: Array<LayerStats>;
+    ranges: Array<LineRange>;
+    total_nodes: number;
+    flagged_nodes: number;
+    files: Array<(string)>;
+};
+
 /**
  * One @analysis function of a model (GET /models/{name}/analyses).
  */
@@ -404,6 +412,19 @@ export type HTTPValidationError = {
     detail?: Array<ValidationError>;
 };
 
+export type InspectRequest = {
+    model_name: string;
+    model_folder_name?: string;
+    file_name: string;
+};
+
+export type InspectResult = {
+    info: {
+        [key: string]: unknown;
+    };
+    recommendation: Recommendation;
+};
+
 export type InterBlock = {
     interBlockid?: number | null;
     firstBlockId: number;
@@ -415,6 +436,13 @@ export type Job = {
     verbose: boolean;
     tasks?: number | null;
     threads?: number | null;
+};
+
+export type LayerStats = {
+    layer: number;
+    nodes: number;
+    flagged: number;
+    max_exceedance: number;
 };
 
 export type LibraryItemIn = {
@@ -465,6 +493,14 @@ export type LicenseStatus = {
     expires_at?: string | null;
     source: string;
     license_server_configured: boolean;
+};
+
+export type LineRange = {
+    layer: number;
+    first_line: number;
+    last_line: number;
+    nodes: number;
+    max_exceedance: number;
 };
 
 export type LoginRequest = {
@@ -559,6 +595,16 @@ export type ModelInfo = {
     error?: string | null;
 };
 
+/**
+ * One node's value over all steps - see routers/results.py get_node_history.
+ */
+export type NodeHistory = {
+    node: number;
+    position: Array<(number)>;
+    times: Array<(number)>;
+    values: Array<(number)>;
+};
+
 export type NodeSet = {
     nodeSetId?: number | null;
     file: string;
@@ -641,6 +687,19 @@ export type PreviewResponse = {
     regions?: {
     [key: string]: unknown;
 } | null;
+};
+
+export type Recommendation = {
+    sampling: number;
+    width: number;
+    height: number;
+    horizon: number;
+    final_time: number;
+    output_steps: number;
+    width_guessed: boolean;
+    capped: boolean;
+    expected_nodes: number;
+    fixed_dt: number;
 };
 
 export type ResetPasswordRequest = {
@@ -1098,12 +1157,28 @@ export type GetPointDataResultsData = {
     modelFolderName?: string;
     modelName?: string;
     output?: string;
+    rangeMax?: number | null;
+    rangeMin?: number | null;
+    rangeVariable?: string;
     runId?: string | null;
     step?: number;
     variable?: string;
 };
 
 export type GetPointDataResultsResponse = unknown;
+
+export type GetNodeHistoryData = {
+    modelFolderName?: string;
+    modelName?: string;
+    output?: string;
+    runId?: string | null;
+    variable?: string;
+    x?: number;
+    y?: number;
+    z?: number;
+};
+
+export type GetNodeHistoryResponse = NodeHistory;
 
 export type DeleteStaleUserDataData = {
     days?: number | null;
@@ -1206,6 +1281,21 @@ export type DeleteClusterProfileResponse = void;
 export type GenerateClusterKeyResponse = ClusterKey;
 
 export type TestClusterConnectionResponse = ClusterTestResult;
+
+export type GetAmReportData = {
+    modelFolderName?: string;
+    modelName: string;
+    output: string;
+    runId?: string | null;
+};
+
+export type GetAmReportResponse = AmReport;
+
+export type InspectToolpathData = {
+    requestBody: InspectRequest;
+};
+
+export type InspectToolpathResponse = InspectResult;
 
 export type ListLibraryItemsData = {
     kind: 'model-config' | 'material';
@@ -1804,6 +1894,21 @@ export type $OpenApiTs = {
             };
         };
     };
+    '/results/node-history': {
+        get: {
+            req: GetNodeHistoryData;
+            res: {
+                /**
+                 * Successful Response
+                 */
+                200: NodeHistory;
+                /**
+                 * Validation Error
+                 */
+                422: HTTPValidationError;
+            };
+        };
+    };
     '/admin/user-data': {
         delete: {
             req: DeleteStaleUserDataData;
@@ -2115,6 +2220,36 @@ export type $OpenApiTs = {
                  * Successful Response
                  */
                 200: ClusterTestResult;
+            };
+        };
+    };
+    '/am/report': {
+        get: {
+            req: GetAmReportData;
+            res: {
+                /**
+                 * Successful Response
+                 */
+                200: AmReport;
+                /**
+                 * Validation Error
+                 */
+                422: HTTPValidationError;
+            };
+        };
+    };
+    '/am/inspect': {
+        post: {
+            req: InspectToolpathData;
+            res: {
+                /**
+                 * Successful Response
+                 */
+                200: InspectResult;
+                /**
+                 * Validation Error
+                 */
+                422: HTTPValidationError;
             };
         };
     };

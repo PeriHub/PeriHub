@@ -65,7 +65,9 @@
     try {
       const response = await api.get<string>(url, { responseType: 'text' });
       if (id !== loadId) return;
-      await preview.processGCodeStream(response.data);
+      // PeriLab's importer meshes every move with a positive E word, whatever M82/M83 say; gcode-preview
+      // defaults to absolute E and drops moves whose E doesn't grow. Start in relative mode to draw what PeriLab meshes.
+      await preview.processGCodeStream('M83\n' + response.data);
       if (id !== loadId) return;
       loading = false;
       fitCamera(preview);

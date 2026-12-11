@@ -24,6 +24,15 @@ All notable changes to this project will be documented in this file.
 - Transverse isotropic materials
 - Exodus mesh files, deviations from a file
 
+**Additive manufacturing (enterprise, `additive` license feature)**
+
+- `/am` page: drop a G-code or KUKA (`.src`) program, toolpath preview, mesh and time step recommended from
+  PeriLab's `/inspect` (needs PeriLab with `POST /inspect`)
+- `Simple` and `Goldak` processes, PLA/PETG/ABS material presets with HDT and HDT band starting values
+- KUKA programs as mesh files
+- Results: layer slider, critical-nodes toggle, per-layer hot spot chart, program line ranges with source, node
+  temperature probe, hot spot report download
+
 **Accounts and platform**
 
 - Postgres database with Alembic migrations

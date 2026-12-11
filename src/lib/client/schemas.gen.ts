@@ -319,6 +319,43 @@ export const $AdminUserUpdate = {
     title: 'AdminUserUpdate'
 } as const;
 
+export const $AmReport = {
+    properties: {
+        layers: {
+            items: {
+                '$ref': '#/components/schemas/LayerStats'
+            },
+            type: 'array',
+            title: 'Layers'
+        },
+        ranges: {
+            items: {
+                '$ref': '#/components/schemas/LineRange'
+            },
+            type: 'array',
+            title: 'Ranges'
+        },
+        total_nodes: {
+            type: 'integer',
+            title: 'Total Nodes'
+        },
+        flagged_nodes: {
+            type: 'integer',
+            title: 'Flagged Nodes'
+        },
+        files: {
+            items: {
+                type: 'string'
+            },
+            type: 'array',
+            title: 'Files'
+        }
+    },
+    type: 'object',
+    required: ['layers', 'ranges', 'total_nodes', 'flagged_nodes', 'files'],
+    title: 'AmReport'
+} as const;
+
 export const $AnalysisInfo = {
     properties: {
         id: {
@@ -1581,6 +1618,43 @@ export const $HTTPValidationError = {
     title: 'HTTPValidationError'
 } as const;
 
+export const $InspectRequest = {
+    properties: {
+        model_name: {
+            type: 'string',
+            title: 'Model Name'
+        },
+        model_folder_name: {
+            type: 'string',
+            title: 'Model Folder Name',
+            default: 'Default'
+        },
+        file_name: {
+            type: 'string',
+            title: 'File Name'
+        }
+    },
+    type: 'object',
+    required: ['model_name', 'file_name'],
+    title: 'InspectRequest'
+} as const;
+
+export const $InspectResult = {
+    properties: {
+        info: {
+            additionalProperties: true,
+            type: 'object',
+            title: 'Info'
+        },
+        recommendation: {
+            '$ref': '#/components/schemas/Recommendation'
+        }
+    },
+    type: 'object',
+    required: ['info', 'recommendation'],
+    title: 'InspectResult'
+} as const;
+
 export const $InterBlock = {
     properties: {
         interBlockid: {
@@ -1650,6 +1724,30 @@ export const $Job = {
     type: 'object',
     required: ['verbose'],
     title: 'Job'
+} as const;
+
+export const $LayerStats = {
+    properties: {
+        layer: {
+            type: 'integer',
+            title: 'Layer'
+        },
+        nodes: {
+            type: 'integer',
+            title: 'Nodes'
+        },
+        flagged: {
+            type: 'integer',
+            title: 'Flagged'
+        },
+        max_exceedance: {
+            type: 'number',
+            title: 'Max Exceedance'
+        }
+    },
+    type: 'object',
+    required: ['layer', 'nodes', 'flagged', 'max_exceedance'],
+    title: 'LayerStats'
 } as const;
 
 export const $LibraryItemIn = {
@@ -1899,6 +1997,34 @@ export const $LicenseStatus = {
     title: 'LicenseStatus',
     description: `Current entitlement grant - see support/license_client.py and
 support/entitlements.py.`
+} as const;
+
+export const $LineRange = {
+    properties: {
+        layer: {
+            type: 'integer',
+            title: 'Layer'
+        },
+        first_line: {
+            type: 'integer',
+            title: 'First Line'
+        },
+        last_line: {
+            type: 'integer',
+            title: 'Last Line'
+        },
+        nodes: {
+            type: 'integer',
+            title: 'Nodes'
+        },
+        max_exceedance: {
+            type: 'number',
+            title: 'Max Exceedance'
+        }
+    },
+    type: 'object',
+    required: ['layer', 'first_line', 'last_line', 'nodes', 'max_exceedance'],
+    title: 'LineRange'
 } as const;
 
 export const $LoginRequest = {
@@ -2291,6 +2417,40 @@ export const $ModelInfo = {
     description: 'One entry of the model list (support/model/loader.py metadata).'
 } as const;
 
+export const $NodeHistory = {
+    properties: {
+        node: {
+            type: 'integer',
+            title: 'Node'
+        },
+        position: {
+            items: {
+                type: 'number'
+            },
+            type: 'array',
+            title: 'Position'
+        },
+        times: {
+            items: {
+                type: 'number'
+            },
+            type: 'array',
+            title: 'Times'
+        },
+        values: {
+            items: {
+                type: 'number'
+            },
+            type: 'array',
+            title: 'Values'
+        }
+    },
+    type: 'object',
+    required: ['node', 'position', 'times', 'values'],
+    title: 'NodeHistory',
+    description: "One node's value over all steps - see routers/results.py get_node_history."
+} as const;
+
 export const $NodeSet = {
     properties: {
         nodeSetId: {
@@ -2584,6 +2744,54 @@ export const $PreviewResponse = {
     type: 'object',
     required: ['x', 'y', 'z', 'block', 'bounds_min', 'bounds_max'],
     title: 'PreviewResponse'
+} as const;
+
+export const $Recommendation = {
+    properties: {
+        sampling: {
+            type: 'number',
+            title: 'Sampling'
+        },
+        width: {
+            type: 'number',
+            title: 'Width'
+        },
+        height: {
+            type: 'number',
+            title: 'Height'
+        },
+        horizon: {
+            type: 'number',
+            title: 'Horizon'
+        },
+        final_time: {
+            type: 'number',
+            title: 'Final Time'
+        },
+        output_steps: {
+            type: 'integer',
+            title: 'Output Steps'
+        },
+        width_guessed: {
+            type: 'boolean',
+            title: 'Width Guessed'
+        },
+        capped: {
+            type: 'boolean',
+            title: 'Capped'
+        },
+        expected_nodes: {
+            type: 'integer',
+            title: 'Expected Nodes'
+        },
+        fixed_dt: {
+            type: 'number',
+            title: 'Fixed Dt'
+        }
+    },
+    type: 'object',
+    required: ['sampling', 'width', 'height', 'horizon', 'final_time', 'output_steps', 'width_guessed', 'capped', 'expected_nodes', 'fixed_dt'],
+    title: 'Recommendation'
 } as const;
 
 export const $ResetPasswordRequest = {

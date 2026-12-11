@@ -6,6 +6,7 @@ import shutil
 from typing import Optional
 
 import matplotlib
+import netCDF4
 import numpy as np
 from exodusreader import exodusreader
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -13,7 +14,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from ..db import base as db_base
 from ..db.models import JOB_QUEUED, JOB_RUNNING, JobQueueEntry
-from ..support.base_models import AnalysisRequest, RunSummary
+from ..support import netcdf_lock
+from ..support.base_models import AnalysisRequest, NodeHistory, RunSummary
 from ..support.db_auth import resolve_user
 from ..support.file_handler import FileHandler, safe_segment
 from ..support.globals import log, max_nodes
@@ -325,6 +327,9 @@ def get_data(
     displ_factor: float = 100,
     variable: str = "Displacements",
     filter: str = "",
+    range_variable: str = "",
+    range_min: Optional[float] = None,
+    range_max: Optional[float] = None,
     color_bar_min: Optional[float] = None,
     color_bar_max: Optional[float] = None,
     run_id: Optional[str] = None,
@@ -332,8 +337,9 @@ def get_data(
 ) -> Response:
     """One time step of a run's Exodus output for the 3D view: points displaced by `displ_factor` and the values of
     `variable`/`axis`, optionally clamped to the color-bar range and restricted to points where the `filter`
-    variable is non-zero. Falls back to the last step when `step` is out of range, and to the first available
-    variable when `variable` doesn't exist."""
+    variable is non-zero and/or the `range_variable` lies within `range_min`..`range_max` (either bound optional;
+    an unknown range variable reads as zero, like an unknown filter). Falls back to the last step when `step` is
+    out of range, and to the first available variable when `variable` doesn't exist."""
     safe_segment(output)
     resultpath = _result_folder(request, safe_segment(model_name), model_folder_name, run_id)
     file = os.path.join(resultpath, model_name + "_" + output + ".e")
@@ -375,8 +381,16 @@ def get_data(
     np_points_all_x, np_points_all_y, np_points_all_z = displaced_points(points, point_data, displ_factor)
     cell_value = point_values(variable, axis == "Magnitude" and use_multi_data, point_data, len(points))
 
+    keep = np.ones(len(points), dtype=bool)
     if filter:
-        keep = point_values(filter, False, point_data, len(points)) != 0
+        keep &= point_values(filter, False, point_data, len(points)) != 0
+    if range_variable and (range_min is not None or range_max is not None):
+        ranged = point_values(range_variable, False, point_data, len(points))
+        if range_min is not None:
+            keep &= ranged >= range_min
+        if range_max is not None:
+            keep &= ranged <= range_max
+    if not keep.all():
         cell_value = cell_value[keep]
         np_points_all_x = np_points_all_x[keep]
         np_points_all_y = np_points_all_y[keep]
@@ -409,4 +423,61 @@ def get_data(
     return Response(
         content=encode_frame(nodes, np.asarray(cell_value)[::reduce_factor], header),
         media_type="application/octet-stream",
+    )
+
+
+@router.get("/node-history", operation_id="get_node_history", response_model=NodeHistory)
+def get_node_history(
+    model_name: str = "Dogbone",
+    model_folder_name: str = "Default",
+    output: str = "Output1",
+    variable: str = "Displacements",
+    x: float = 0.0,
+    y: float = 0.0,
+    z: float = 0.0,
+    run_id: Optional[str] = None,
+    request: Request = "",
+) -> NodeHistory:
+    """`variable` at every step for the node nearest to (x, y, z) in the undeformed geometry (step 0); vector
+    variables as magnitude."""
+    safe_segment(output)
+    resultpath = _result_folder(request, safe_segment(model_name), model_folder_name, run_id)
+    file = os.path.join(resultpath, model_name + "_" + output + ".e")
+    if not os.path.exists(file):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Results can not be found, maybe they are not generated yet.",
+        )
+    return node_history(file, variable, (x, y, z))
+
+
+def node_history(file: str, variable: str, xyz) -> NodeHistory:
+    """Reads only `variable` at the one node over all steps - reading every step whole (all variables, all nodes)
+    took seconds on a large AM result while holding the netCDF lock."""
+    with netcdf_lock.lock, netCDF4.Dataset(file) as nc:
+        if "coord" in nc.variables:
+            points = np.asarray(nc.variables["coord"][:]).T
+        else:
+            axes = [nc.variables[k][:] if k in nc.variables else None for k in ("coordx", "coordy", "coordz")]
+            n = len(axes[0])
+            points = np.column_stack([np.zeros(n) if a is None else np.asarray(a) for a in axes])
+        node = int(np.argmin(np.sum((points - list(xyz)) ** 2, axis=1)))
+        times = [float(t) for t in nc.variables["time_whole"][:]]
+        names_var = nc.variables["name_nod_var"]
+        names_var.set_auto_mask(False)
+        names = [b"".join(c).decode("UTF-8") for c in names_var[:]]
+
+        def over_time(name):
+            values = nc.variables[f"vals_nod_var{names.index(name) + 1}"]
+            values.set_auto_mask(False)
+            return np.asarray(values[:, node], dtype=float)
+
+        if variable + "x" in names and variable + "y" in names:  # vectors as magnitude, like point_values
+            values = np.hypot(over_time(variable + "x"), over_time(variable + "y"))
+        elif variable in names:
+            values = over_time(variable)
+        else:
+            values = np.zeros(len(times))
+    return NodeHistory(
+        node=node, position=[float(c) for c in points[node]], times=times, values=[float(v) for v in values]
     )

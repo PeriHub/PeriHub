@@ -39,7 +39,10 @@ async def upload_files(
         content_type = mime.from_buffer(file.file.read(1024))  # Check only the first 1024 bytes
         # move the cursor back to the beginning
         await file.seek(0)
-        if content_type not in allowed_types:
+        # KUKA .src programs sniff as text/x-* (e.g. text/x-asm) depending on content
+        if content_type not in allowed_types and not (
+            file.filename.lower().endswith(".src") and content_type.startswith("text/")
+        ):
             log.warning("Invalid file type, got %s, expected %s", content_type, allowed_types)
             raise HTTPException(
                 status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,

@@ -1,4 +1,4 @@
-"""Reuse of the mesh PeriLab generates from G-code (Phase 1).
+"""Reuse of the mesh PeriLab generates from G-code or a KUKA program (`.src`) (Phase 1).
 
 PeriLab writes the nodes it slices from `<name>.gcode` to `<name>.txt` next to it, in its own job folder, and with
 `Gcode: Overwrite Mesh: false` reads that file instead of slicing again. Every job gets a fresh folder holding only
@@ -18,16 +18,21 @@ import yaml
 
 from .file_handler import safe_segment
 
+# Deck `Type` -> toolpath file suffix; the settings live in the section of the same name. KUKA programs (`.src`) are
+# sliced to `<name>.txt` by PeriLab exactly like G-code.
+SUFFIXES = {"Gcode": ".gcode", "Kuka": ".src"}
+
 
 def _gcode_of(deck_text: str | bytes) -> tuple[str, dict] | None:
     """(G-code file name, Gcode settings) of a deck, or None if it doesn't read a G-code mesh."""
     discretization = ((yaml.safe_load(deck_text) or {}).get("PeriLab") or {}).get("Discretization") or {}
     name = discretization.get("Input Mesh File")
-    if discretization.get("Type") != "Gcode" or not isinstance(name, str) or not name.endswith(".gcode"):
+    kind = discretization.get("Type")
+    if kind not in SUFFIXES or not isinstance(name, str) or not name.endswith(SUFFIXES[kind]):
         return None
     safe_segment(name)
     # Overwrite Mesh only says whether to reuse the mesh, not what it looks like.
-    settings = {k: v for k, v in (discretization.get("Gcode") or {}).items() if k != "Overwrite Mesh"}
+    settings = {k: v for k, v in (discretization.get(kind) or {}).items() if k != "Overwrite Mesh"}
     return name, settings
 
 
@@ -38,7 +43,7 @@ def _key(gcode: bytes, settings: dict) -> str:
 
 
 def _mesh_name(gcode_name: str) -> str:
-    return gcode_name[: -len(".gcode")] + ".txt"
+    return os.path.splitext(gcode_name)[0] + ".txt"
 
 
 def keep(client, job_id: str, model_folder: str, deck_name: str) -> None:

@@ -13,8 +13,11 @@ import { notify } from './notify';
  * leaving the previous model's config in place until a manual reset.
  */
 export function refreshModelFromBackend(modelFile: string) {
+  // A response arriving after the page switched workspace (/perihub -> /am) belongs to the old one.
+  const workspace = modelStore.workspace;
   getPerihubModelConfig({ modelName: modelFile })
     .then((response) => {
+      if (modelStore.workspace !== workspace) return;
       const data = JSON.parse(JSON.stringify(response));
       modelStore.modelData = { ...modelStore.modelData, ...data } as ModelData;
       modelStore.modelDataFile = modelFile;
@@ -23,6 +26,7 @@ export function refreshModelFromBackend(modelFile: string) {
 
   getPerihubModelParams({ modelName: modelFile })
     .then((response) => {
+      if (modelStore.workspace !== workspace) return;
       modelStore.modelParams = structuredClone(response);
       modelStore.modelParamsFile = modelFile;
     })

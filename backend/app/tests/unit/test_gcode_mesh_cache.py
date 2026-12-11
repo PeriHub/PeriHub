@@ -66,6 +66,33 @@ def test_mesh_is_kept_until_gcode_or_settings_change(tmp_path):
     assert not os.path.exists(mesh)
 
 
+def test_kuka_mesh_is_cached_and_dropped_like_gcode(tmp_path):
+    folder = str(tmp_path)
+    deck = yaml.safe_dump(
+        {
+            "PeriLab": {
+                "Discretization": {
+                    "Type": "Kuka",
+                    "Input Mesh File": "part.src",
+                    "Kuka": {"Sampling": 2.0, "Overwrite Mesh": False},
+                }
+            }
+        }
+    )
+    mesh = os.path.join(folder, "part.txt")
+    _write(folder, "part.src", "LIN {X 0}")
+    _write(folder, "part.yaml", deck)
+    gcode_mesh_cache.keep(
+        FakeClient({"part.yaml": deck, "part.src": "LIN {X 0}", "part.txt": "nodes"}), "j1", folder, "part.yaml"
+    )
+    assert open(mesh).read() == "nodes"
+    gcode_mesh_cache.drop_if_stale(folder, os.path.join(folder, "part.yaml"))
+    assert os.path.exists(mesh)
+    _write(folder, "part.src", "LIN {X 1}")
+    gcode_mesh_cache.drop_if_stale(folder, os.path.join(folder, "part.yaml"))
+    assert not os.path.exists(mesh) and not os.path.exists(mesh + ".key")
+
+
 def test_mesh_without_key_is_dropped(tmp_path):
     folder = str(tmp_path)
     _write(folder, "part.gcode", "G1 X1")

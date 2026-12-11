@@ -19,7 +19,12 @@ EXPANDED_OUTPUTS = {
         "PiolaStressTimesInvShapeTensorZ",
     ],
 }
-MESH_TYPES = {"txt": ("Text File", ".txt"), "e": ("Exodus", ".g"), "gcode": ("Gcode", ".gcode")}
+MESH_TYPES = {
+    "txt": ("Text File", ".txt"),
+    "e": ("Exodus", ".g"),
+    "gcode": ("Gcode", ".gcode"),
+    "kuka": ("Kuka", ".src"),
+}
 
 
 def _clean(params: dict) -> dict:
@@ -61,11 +66,11 @@ class YAMLcreatorPeriLab:
                 data["Node Sets"] = {
                     f"Node Set {i + 1}": f"{self.ns_name}_{i + 1}.txt" for i in range(len(self.node_set_ids))
                 }
-        if disc.discType == "gcode" and disc.gcode is not None:
+        if disc.discType in ("gcode", "kuka") and disc.gcode is not None:
             gcode = _clean(disc.gcode.params)
             if disc.gcode.blockFunctions:
                 gcode["Blocks"] = {block.id: block.function for block in disc.gcode.blockFunctions}
-            data["Gcode"] = gcode
+            data[mesh_type] = gcode  # the `Gcode` / `Kuka` section: same keys for both
         if self.data.bondFilters:
             data["Bond Filters"] = {bf.name: _clean(bf.params) for bf in self.data.bondFilters}
         return data

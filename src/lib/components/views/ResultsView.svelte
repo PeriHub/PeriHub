@@ -36,6 +36,11 @@
   import Toggle from '$lib/components/ui/Toggle.svelte';
   import { drawColorBar } from '$lib/components/three/colorTransfer';
   import { downloadFile } from '$lib/utils/download';
+  import { getAmReport } from '$lib/client';
+  import type { AmReport } from '$lib/client';
+  import { publicConfig } from '$lib/config';
+  import { HDT_FIELDS } from '$lib/utils/am-deck';
+  import AmResultsPanel from '$lib/components/views/AmResultsPanel.svelte';
 
   const modelData = $derived(modelStore.modelData);
 
@@ -55,6 +60,46 @@
     colorBarMax: null as number | null
   });
   let variableOptions = $state<string[]>(['Displacements', 'Damage', 'Forces', 'Temperature']);
+
+  // AM results (a Layer field): show the layers up to / only the chosen one, or the nodes of a program line
+  // range (set from the AM panel; replaces the layer range), and optionally only the HDT-critical nodes.
+  let layerMode = $state<'off' | 'upTo' | 'only'>('off');
+  let layer = $state(1);
+  let lineRange = $state<{ min: number; max: number } | null>(null);
+  let criticalOnly = $state(false);
+  let report = $state<AmReport | null>(null);
+  let probe = $state<[number, number, number] | null>(null);
+  const hasLayer = $derived(variableOptions.includes('Layer'));
+  const hasCritical = $derived(variableOptions.includes(HDT_FIELDS[1]));
+  // ponytail: without the AM report (unlicensed deck) the slider range is a guess; take it from the report if needed.
+  const layerMax = $derived(report?.layers.at(-1)?.layer ?? 100);
+
+  function rangeParams() {
+    if (!hasLayer) return {};
+    if (lineRange)
+      return { range_variable: 'Source_Line', range_min: lineRange.min, range_max: lineRange.max };
+    if (layerMode === 'off') return {};
+    return {
+      range_variable: 'Layer',
+      range_min: layerMode === 'only' ? layer : undefined,
+      range_max: layer
+    };
+  }
+
+  async function loadReport() {
+    report = null;
+    if (!publicConfig.amEnabled || !hasLayer) return;
+    try {
+      report = await getAmReport({
+        modelName: modelStore.selectedModel.file,
+        modelFolderName: modelData.model.modelFolderName,
+        output: modelData.outputs[0]!.name,
+        runId: defaultStore.status.run_id
+      });
+    } catch {
+      report = null;
+    }
+  }
 
   let resolution = $state(8);
   let radius = $state(0.2);
@@ -127,7 +172,13 @@
             displ_factor: modelParams.displFactor,
             variable: modelParams.variable,
             // At step 1 (time 0) nothing is printed yet - the filter would hide every node.
-            filter: modelData.additive?.length && step === 1 ? '' : modelParams.filter,
+            filter:
+              criticalOnly && hasCritical
+                ? HDT_FIELDS[1]
+                : modelData.additive?.length && step === 1
+                  ? ''
+                  : modelParams.filter,
+            ...rangeParams(),
             color_bar_min: modelParams.colorBarMin ?? undefined,
             color_bar_max: modelParams.colorBarMax ?? undefined,
             run_id: defaultStore.status.run_id
@@ -159,9 +210,23 @@
     // The backend falls back to the first variable when the requested one is missing - mirror that here.
     if (!variableOptions.includes(modelParams.variable))
       modelParams.variable = variableOptions[0] ?? modelParams.variable;
-    modelParams.numberOfSteps = frame.numberOfSteps;
+    // While a run is going the file grows: a cached frame's count is older than a fresh one's. reload() resets it.
+    modelParams.numberOfSteps = Math.max(modelParams.numberOfSteps, frame.numberOfSteps);
     time = frame.time;
   }
+
+  // Nothing loads a frame at the last step, so while the run is going ask for the current one again now and then
+  // (the backend re-syncs an external run at most every 30 s) - its count lets the slider move on.
+  const GROWING_MS = 15000;
+  $effect(() => {
+    if (!defaultStore.status.submitted) return;
+    const timer = setInterval(() => {
+      if (playing || stepLoading || modelParams.step < modelParams.numberOfSteps) return;
+      cache.delete(modelParams.step);
+      void showStep();
+    }, GROWING_MS);
+    return () => clearInterval(timer);
+  });
 
   async function notifyError(error: unknown) {
     // With responseType arraybuffer, the JSON error body arrives as an ArrayBuffer too.
@@ -201,6 +266,7 @@
     controller = new AbortController();
     cache.clear();
     spacingKnown = false;
+    modelParams.numberOfSteps = 0; // a new run or variable may have fewer steps
     await showStep(true);
   }
 
@@ -252,6 +318,7 @@
   async function refreshResults() {
     await reload();
     await fastForward();
+    await loadReport();
   }
 
   onMount(async () => {
@@ -260,6 +327,7 @@
     // (including the tab-mounted-but-hidden case), so no ResizeObserver
     // bookkeeping is needed here any more.
     await reload();
+    void loadReport();
     // After data + tick, the scene ref and Three.js camera/controls are
     // ready — reset the camera so each tab visit starts at a clean framing
     // rather than restoring the user's last view.
@@ -372,6 +440,7 @@
       {resolution}
       {minValue}
       {maxValue}
+      onpick={publicConfig.amEnabled && hasLayer ? (p) => (probe = p) : undefined}
     />
 
     <!-- Variable/axis/filter controls, floating over the 3D view like the
@@ -409,6 +478,58 @@
           oninput={debouncedReload}
         />
       </div>
+
+      {#if hasLayer}
+        <div>
+          <Label for="results-layer-mode">Layers</Label>
+          <Select
+            id="results-layer-mode"
+            bind:value={layerMode}
+            onchange={() => {
+              lineRange = null;
+              reload();
+            }}
+          >
+            <option value="off">All</option>
+            <option value="upTo">Up to layer</option>
+            <option value="only">Only layer</option>
+          </Select>
+          <Label for="results-layer">Layer: {layer}</Label>
+          <input
+            id="results-layer"
+            type="range"
+            min="1"
+            max={layerMax}
+            step="1"
+            disabled={layerMode === 'off'}
+            bind:value={layer}
+            oninput={() => {
+              lineRange = null;
+              debouncedReload();
+            }}
+            class="accent-primary w-full"
+          />
+          {#if lineRange}
+            <button
+              type="button"
+              class="text-primary text-xs underline"
+              onclick={() => {
+                lineRange = null;
+                reload();
+              }}
+            >
+              Clear lines {lineRange.min}-{lineRange.max}
+            </button>
+          {/if}
+        </div>
+        {#if hasCritical}
+          <Toggle
+            bind:checked={criticalOnly}
+            label="Critical nodes only"
+            onCheckedChange={() => reload()}
+          />
+        {/if}
+      {/if}
 
       <Accordion.Root type="single" bind:value={expansionValue}>
         <AccordionItem value="options" label="Options" icon={Settings as unknown as Component}>
@@ -488,6 +609,26 @@
       </div>
     {/if}
   </div>
+
+  {#if publicConfig.amEnabled && hasLayer}
+    <div class="max-h-[45%] overflow-y-auto">
+      <AmResultsPanel
+        {report}
+        runId={defaultStore.status.run_id}
+        {probe}
+        onlayer={(n) => {
+          layerMode = 'only';
+          layer = n;
+          lineRange = null;
+          reload();
+        }}
+        onrange={(r) => {
+          lineRange = { min: r.first_line, max: r.last_line };
+          reload();
+        }}
+      />
+    </div>
+  {/if}
 </div>
 
 <Dialog.Root bind:open={dialogScreenshot}>

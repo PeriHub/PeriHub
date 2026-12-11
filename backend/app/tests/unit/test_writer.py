@@ -8,7 +8,7 @@ import pytest
 import yaml
 from fastapi import HTTPException
 
-from backend.app.support.base_models import ModelData, default_model
+from backend.app.support.base_models import Gcode, ModelData, default_model
 from backend.app.support.writer.model_writer import _validate_deviation_path
 from backend.app.support.writer.yaml_writer_perilab import YAMLcreatorPeriLab
 
@@ -97,6 +97,18 @@ def test_discretization_mesh_node_sets_and_bond_filters():
     assert disc["Node Sets"] == {"Node Set 1": "ns_1.txt", "Node Set 2": "ns_2.txt"}
     assert disc["Distribution Type"] == "Neighbor based"
     assert disc["Bond Filters"]["bf_1"]["Bottom Length"] == 56.75
+
+
+def test_kuka_discretization_written_as_kuka_block():
+    data = _data()
+    data.model.meshFile = "part.src"
+    data.discretization.discType = "kuka"
+    data.discretization.gcode = Gcode(params={"Sampling": 2.0, "Width": 4.0}, blockFunctions=[])
+    disc = _writer(data).discretization()
+    assert disc["Type"] == "Kuka"
+    assert disc["Input Mesh File"] == "part.src"
+    assert disc["Kuka"] == {"Sampling": 2.0, "Width": 4.0}
+    assert "Gcode" not in disc
 
 
 def test_outputs_list_variables_and_computes():

@@ -108,7 +108,6 @@
   // them in the Model expansion does.
   function selectRun(run: RunStatus) {
     modelStore.selectedModel = { title: modelTitle(run.model_name), file: run.model_name };
-    localStorage.setItem('selectedModel', JSON.stringify(modelStore.selectedModel));
     modelStore.modelData.model.modelFolderName = run.model_folder_name;
   }
 

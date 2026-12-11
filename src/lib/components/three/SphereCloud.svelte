@@ -36,6 +36,12 @@ feeding the same Glyph3DMapper shape.
 
   const count = $derived(values.length);
 
+  /** Index of the point under the ray, if any. */
+  export function pick(raycaster: THREE.Raycaster): number | undefined {
+    if (!mesh) return undefined;
+    return raycaster.intersectObject(mesh)[0]?.instanceId;
+  }
+
   // Rebuilt only when resolution changes - equivalent to
   // sphereSource.setPhiResolution/setThetaResolution in the original.
   const geometry = $derived.by(() => new THREE.SphereGeometry(1, resolution, resolution));

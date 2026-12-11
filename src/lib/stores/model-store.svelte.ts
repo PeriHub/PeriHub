@@ -3,6 +3,7 @@ import { $Valves as ValvesSchema } from '$lib/client';
 import defaultModel from '../../../backend/app/assets/default_model.json';
 import { isCurrentShape } from '$lib/utils/model-shape';
 import { notify } from '$lib/utils/notify';
+import { storageKey } from '$lib/utils/storage-key';
 
 function browser() {
   return typeof window !== 'undefined';
@@ -27,10 +28,19 @@ class ModelStore {
   modelDataFile = $state<string | null>(null);
   modelParamsFile = $state<string | null>(null);
 
+  // Separate saved state per page: '' = /perihub, 'am' = /am (see utils/storage-key.ts).
+  // Deliberately not $state: during a page navigation the new page and the old page's teardown both call
+  // useWorkspace(), and a $state write is not yet visible to the other one (it would switch back and load the
+  // wrong state). Switching always replaces modelData, which is what re-runs the persistence effects.
+  workspace: '' | 'am' = '';
+
+  // Load the current workspace's saved values; anything not saved falls back to the defaults.
   initialiseStore() {
     if (!browser()) return;
+    const get = (key: string) => localStorage.getItem(storageKey(this.workspace, key));
 
-    const modelData = localStorage.getItem('modelData');
+    this.modelData = structuredClone(defaultModel) as ModelData;
+    const modelData = get('modelData');
     if (modelData) {
       const parsed = JSON.parse(modelData);
       // Pre-`params` configs (no compatibility): start from the default instead of a half-broken form.
@@ -40,22 +50,40 @@ class ModelStore {
         notify.negative('Saved in an older PeriHub format – not supported anymore');
       }
     }
-    const selectedModel = localStorage.getItem('selectedModel');
-    if (selectedModel) {
-      this.selectedModel = structuredClone(JSON.parse(selectedModel));
-    }
-    const modelParams = localStorage.getItem('modelParams');
-    if (modelParams) {
-      this.modelParams = structuredClone(JSON.parse(modelParams));
-    }
-    const modelDataFile = localStorage.getItem('modelDataFile');
-    if (modelDataFile) {
-      this.modelDataFile = modelDataFile;
-    }
-    const modelParamsFile = localStorage.getItem('modelParamsFile');
-    if (modelParamsFile) {
-      this.modelParamsFile = modelParamsFile;
-    }
+    const selectedModel = get('selectedModel');
+    this.selectedModel = selectedModel
+      ? structuredClone(JSON.parse(selectedModel))
+      : { title: 'PeriHub Logo', file: 'PeriHubLogo' };
+    const modelParams = get('modelParams');
+    this.modelParams = modelParams
+      ? structuredClone(JSON.parse(modelParams))
+      : { ...ValvesSchema.example };
+    this.modelDataFile = get('modelDataFile');
+    this.modelParamsFile = get('modelParamsFile');
+  }
+
+  // Switch workspace. Load synchronously right after setting it: the persistence effects only
+  // run afterwards, so they see the new workspace together with its own state.
+  useWorkspace(name: '' | 'am') {
+    if (name === this.workspace) return;
+    this.workspace = name;
+    this.initialiseStore();
+  }
+
+  // Write the current state under another workspace's keys (does not switch).
+  copyTo(name: '' | 'am') {
+    if (!browser()) return;
+    const set = (key: string, value: string | null) => {
+      if (value !== null) localStorage.setItem(storageKey(name, key), value);
+      else localStorage.removeItem(storageKey(name, key));
+    };
+    set('modelData', JSON.stringify(this.modelData));
+    set('modelParams', JSON.stringify(this.modelParams));
+    set('selectedModel', JSON.stringify(this.selectedModel));
+    // Mark as already loaded for the selected model: the target must keep this deck, not refetch the
+    // (for 'AmPrint' non-existent) backend config over it (see modelNeedsRefresh).
+    set('modelDataFile', this.selectedModel.file);
+    set('modelParamsFile', this.selectedModel.file);
   }
 }
 
@@ -74,19 +102,37 @@ modelStore.initialiseStore();
 if (browser()) {
   $effect.root(() => {
     $effect(() => {
-      localStorage.setItem('modelData', JSON.stringify(modelStore.modelData));
+      localStorage.setItem(
+        storageKey(modelStore.workspace, 'modelData'),
+        JSON.stringify(modelStore.modelData)
+      );
     });
     $effect(() => {
-      localStorage.setItem('modelParams', JSON.stringify(modelStore.modelParams));
+      localStorage.setItem(
+        storageKey(modelStore.workspace, 'modelParams'),
+        JSON.stringify(modelStore.modelParams)
+      );
+    });
+    $effect(() => {
+      localStorage.setItem(
+        storageKey(modelStore.workspace, 'selectedModel'),
+        JSON.stringify(modelStore.selectedModel)
+      );
     });
     $effect(() => {
       if (modelStore.modelDataFile) {
-        localStorage.setItem('modelDataFile', modelStore.modelDataFile);
+        localStorage.setItem(
+          storageKey(modelStore.workspace, 'modelDataFile'),
+          modelStore.modelDataFile
+        );
       }
     });
     $effect(() => {
       if (modelStore.modelParamsFile) {
-        localStorage.setItem('modelParamsFile', modelStore.modelParamsFile);
+        localStorage.setItem(
+          storageKey(modelStore.workspace, 'modelParamsFile'),
+          modelStore.modelParamsFile
+        );
       }
     });
   });

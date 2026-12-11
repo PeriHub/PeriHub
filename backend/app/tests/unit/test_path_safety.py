@@ -62,6 +62,14 @@ def test_upload_rejects_traversal_in_filename(client, sim_dir):
     assert not (sim_dir.parent / "escaped.txt").exists()
 
 
+def test_upload_accepts_kuka_src(client, sim_dir):
+    auth, my_id = _signup(client)
+    krl = b"DEF part()\nLIN {X 0,Y 0,Z 0}\nEND\n"
+    r = client.post("/workspaces/Dogbone/Default/files", headers=auth, files={"files": ("part.src", krl, "text/plain")})
+    assert r.status_code == 200, r.text
+    assert (sim_dir / my_id / "Dogbone" / "Default" / "part.src").exists()
+
+
 @pytest.mark.parametrize(
     "segment, ok",
     [

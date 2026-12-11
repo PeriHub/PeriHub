@@ -9,6 +9,7 @@
   import Button from '$lib/components/ui/Button.svelte';
   import ModelScene from '$lib/components/three/ModelScene.svelte';
   import CameraViewMenu from '$lib/components/three/CameraViewMenu.svelte';
+  import ToolpathView from './ToolpathView.svelte';
 
   const modelData = $derived(modelStore.modelData);
   const uploaded = $derived(modelData.model.meshSource === 'upload');
@@ -16,6 +17,9 @@
   const gcodeFile = $derived(
     uploaded && modelData.discretization?.discType === 'gcode' ? modelData.model.meshFile : null
   );
+
+  // A KUKA program has no G-code preview; ToolpathView draws the polylines /am/inspect returned.
+  const kuka = $derived(uploaded && modelData.discretization?.discType === 'kuka');
 
   // Local view controls - mirrors the old component's own `data()`, not shared app state.
   let resolution = $state(8);
@@ -45,7 +49,7 @@
   }
 
   async function viewPointData() {
-    if (gcodeFile) return;
+    if (gcodeFile || kuka) return;
     viewStore.modelLoading = true;
     await getPointDataAndUpdateDx();
     bus.emit('showHideBondFilters' as never);
@@ -70,6 +74,8 @@
       filename={gcodeFile}
     />
   {/await}
+{:else if kuka}
+  <ToolpathView paths={viewStore.toolpath} />
 {:else}
   <div class="flex h-full flex-col">
     <div class="border-border bg-muted/30 flex flex-wrap items-center gap-1 border-b px-2 py-1.5">

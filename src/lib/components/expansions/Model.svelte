@@ -94,7 +94,7 @@
       const data = modelStore.modelData;
       if (!data.discretization) data.discretization = { params: {} } as Discretization;
       data.discretization.discType = type;
-      if (type === 'gcode' && !data.discretization.gcode) {
+      if ((type === 'gcode' || type === 'kuka') && !data.discretization.gcode) {
         data.discretization.gcode = {
           params: {
             Sampling: 1,
@@ -128,9 +128,6 @@
   }
 
   function onSelectedModelChange() {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('selectedModel', JSON.stringify(modelStore.selectedModel));
-    }
     if (modelStore.modelData.model.meshSource !== 'upload') {
       viewStore.viewId = 'image';
     }

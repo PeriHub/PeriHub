@@ -3,7 +3,7 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { GeneratePerihubModelData, GeneratePerihubModelResponse, PreviewModelData, PreviewModelResponse, ListPerihubModelsData, ListPerihubModelsResponse, AddModelData, AddModelResponse, GetPerihubModelParamsData, GetPerihubModelParamsResponse, ListPerihubModelAnalysesData, ListPerihubModelAnalysesResponse, GetPerihubModelConfigData, GetPerihubModelConfigResponse, SaveConfigData, SaveConfigResponse, GetModelData, GetModelResponse, GetPointDataData, GetPointDataResponse, GetWorkspaceFileData, GetWorkspaceFileResponse, GetPerihubInputDeckData, GetPerihubInputDeckResponse, WriteInputFileData, WriteInputFileResponse, GetOwnModelFileData, GetOwnModelFileResponse, SaveModelFileData, SaveModelFileResponse, DeleteModelFileData, DeleteModelFileResponse, UploadFilesData, UploadFilesResponse, RunPerihubSimulationData, RunPerihubSimulationResponse, DeleteModelRunsData, DeleteModelRunsResponse, GetJobFoldersData, GetJobFoldersResponse, GetStatusData, GetStatusResponse, ListPerihubRunsResponse, StreamRunLogData, StreamRunLogResponse, GetPerihubRunData, GetPerihubRunResponse, DeleteRunData, DeleteRunResponse, GetPerihubRunLogData, GetPerihubRunLogResponse, GetRunInputData, GetRunInputResponse, CancelPerihubRunData, CancelPerihubRunResponse, RenderPerihubAnalysisData, RenderPerihubAnalysisResponse, GetPlotData, GetPlotResponse, GetPerihubRunSummaryData, GetPerihubRunSummaryResponse, GetPerihubResultFileData, GetPerihubResultFileResponse, GetResultsData, GetResultsResponse, GetPointDataResultsData, GetPointDataResultsResponse, DeleteStaleUserDataData, DeleteStaleUserDataResponse, GetPublicationsResponse, GetPrognosisEnergyResponse, GetCurrentEnergyResponse, GetMyUsageResponse, GetLicenseStatusResponse, RefreshLicenseResponse, CreateGuestResponse, SignupData, SignupResponse, LoginData, LoginResponse, GetCurrentUserInfoResponse, UpdateAccountSettingsData, UpdateAccountSettingsResponse, ChangePasswordData, ChangePasswordResponse, ForgotPasswordData, ForgotPasswordResponse, ResetPasswordData, ResetPasswordResponse, DeleteAccountData, DeleteAccountResponse, ListApiKeysResponse, CreateApiKeyData, CreateApiKeyResponse, RevokeApiKeyData, RevokeApiKeyResponse, StartOidcLoginResponse, OidcCallbackData, OidcCallbackResponse, GetClusterProfileResponse, SaveClusterProfileData, SaveClusterProfileResponse, DeleteClusterProfileResponse, GenerateClusterKeyResponse, TestClusterConnectionResponse, ListLibraryItemsData, ListLibraryItemsResponse, CreateLibraryItemData, CreateLibraryItemResponse, UpdateLibraryItemData, UpdateLibraryItemResponse, DeleteLibraryItemData, DeleteLibraryItemResponse, ListTeamsResponse, CreateTeamData, CreateTeamResponse, AddTeamMemberData, AddTeamMemberResponse, RemoveTeamMemberData, RemoveTeamMemberResponse, GetPublicConfigResponse, AdminListUsersResponse, AdminUpdateUserData, AdminUpdateUserResponse, AdminListJobsData, AdminListJobsResponse, AdminGetUsageResponse, AdminGetSettingsResponse, AdminUpdateSettingsData, AdminUpdateSettingsResponse, AdminGetAuditLogData, AdminGetAuditLogResponse, HealthcheckHealthGetResponse, GetVersionResponse } from './types.gen';
+import type { GeneratePerihubModelData, GeneratePerihubModelResponse, PreviewModelData, PreviewModelResponse, ListPerihubModelsData, ListPerihubModelsResponse, AddModelData, AddModelResponse, GetPerihubModelParamsData, GetPerihubModelParamsResponse, ListPerihubModelAnalysesData, ListPerihubModelAnalysesResponse, GetPerihubModelConfigData, GetPerihubModelConfigResponse, SaveConfigData, SaveConfigResponse, GetModelData, GetModelResponse, GetPointDataData, GetPointDataResponse, GetWorkspaceFileData, GetWorkspaceFileResponse, GetPerihubInputDeckData, GetPerihubInputDeckResponse, WriteInputFileData, WriteInputFileResponse, GetOwnModelFileData, GetOwnModelFileResponse, SaveModelFileData, SaveModelFileResponse, DeleteModelFileData, DeleteModelFileResponse, UploadFilesData, UploadFilesResponse, RunPerihubSimulationData, RunPerihubSimulationResponse, DeleteModelRunsData, DeleteModelRunsResponse, GetJobFoldersData, GetJobFoldersResponse, GetStatusData, GetStatusResponse, ListPerihubRunsResponse, StreamRunLogData, StreamRunLogResponse, GetPerihubRunData, GetPerihubRunResponse, DeleteRunData, DeleteRunResponse, GetPerihubRunLogData, GetPerihubRunLogResponse, GetRunInputData, GetRunInputResponse, CancelPerihubRunData, CancelPerihubRunResponse, RenderPerihubAnalysisData, RenderPerihubAnalysisResponse, GetPlotData, GetPlotResponse, GetPerihubRunSummaryData, GetPerihubRunSummaryResponse, GetPerihubResultFileData, GetPerihubResultFileResponse, GetResultsData, GetResultsResponse, GetPointDataResultsData, GetPointDataResultsResponse, GetNodeHistoryData, GetNodeHistoryResponse, DeleteStaleUserDataData, DeleteStaleUserDataResponse, GetPublicationsResponse, GetPrognosisEnergyResponse, GetCurrentEnergyResponse, GetMyUsageResponse, GetLicenseStatusResponse, RefreshLicenseResponse, CreateGuestResponse, SignupData, SignupResponse, LoginData, LoginResponse, GetCurrentUserInfoResponse, UpdateAccountSettingsData, UpdateAccountSettingsResponse, ChangePasswordData, ChangePasswordResponse, ForgotPasswordData, ForgotPasswordResponse, ResetPasswordData, ResetPasswordResponse, DeleteAccountData, DeleteAccountResponse, ListApiKeysResponse, CreateApiKeyData, CreateApiKeyResponse, RevokeApiKeyData, RevokeApiKeyResponse, StartOidcLoginResponse, OidcCallbackData, OidcCallbackResponse, GetClusterProfileResponse, SaveClusterProfileData, SaveClusterProfileResponse, DeleteClusterProfileResponse, GenerateClusterKeyResponse, TestClusterConnectionResponse, GetAmReportData, GetAmReportResponse, InspectToolpathData, InspectToolpathResponse, ListLibraryItemsData, ListLibraryItemsResponse, CreateLibraryItemData, CreateLibraryItemResponse, UpdateLibraryItemData, UpdateLibraryItemResponse, DeleteLibraryItemData, DeleteLibraryItemResponse, ListTeamsResponse, CreateTeamData, CreateTeamResponse, AddTeamMemberData, AddTeamMemberResponse, RemoveTeamMemberData, RemoveTeamMemberResponse, GetPublicConfigResponse, AdminListUsersResponse, AdminUpdateUserData, AdminUpdateUserResponse, AdminListJobsData, AdminListJobsResponse, AdminGetUsageResponse, AdminGetSettingsResponse, AdminUpdateSettingsData, AdminUpdateSettingsResponse, AdminGetAuditLogData, AdminGetAuditLogResponse, HealthcheckHealthGetResponse, GetVersionResponse } from './types.gen';
 
 /**
  * Generate Model
@@ -789,8 +789,9 @@ export const getResults = (data: GetResultsData = {}): CancelablePromise<GetResu
  * Get Data
  * One time step of a run's Exodus output for the 3D view: points displaced by `displ_factor` and the values of
  * `variable`/`axis`, optionally clamped to the color-bar range and restricted to points where the `filter`
- * variable is non-zero. Falls back to the last step when `step` is out of range, and to the first available
- * variable when `variable` doesn't exist.
+ * variable is non-zero and/or the `range_variable` lies within `range_min`..`range_max` (either bound optional;
+ * an unknown range variable reads as zero, like an unknown filter). Falls back to the last step when `step` is
+ * out of range, and to the first available variable when `variable` doesn't exist.
  * @param data The data for the request.
  * @param data.modelName
  * @param data.modelFolderName
@@ -800,6 +801,9 @@ export const getResults = (data: GetResultsData = {}): CancelablePromise<GetResu
  * @param data.displFactor
  * @param data.variable
  * @param data.filter
+ * @param data.rangeVariable
+ * @param data.rangeMin
+ * @param data.rangeMax
  * @param data.colorBarMin
  * @param data.colorBarMax
  * @param data.runId
@@ -818,8 +822,45 @@ export const getPointDataResults = (data: GetPointDataResultsData = {}): Cancela
         displ_factor: data.displFactor,
         variable: data.variable,
         filter: data.filter,
+        range_variable: data.rangeVariable,
+        range_min: data.rangeMin,
+        range_max: data.rangeMax,
         color_bar_min: data.colorBarMin,
         color_bar_max: data.colorBarMax,
+        run_id: data.runId
+    },
+    errors: {
+        422: 'Validation Error'
+    }
+}); };
+
+/**
+ * Get Node History
+ * `variable` at every step for the node nearest to (x, y, z) in the undeformed geometry (step 0); vector
+ * variables as magnitude.
+ * @param data The data for the request.
+ * @param data.modelName
+ * @param data.modelFolderName
+ * @param data.output
+ * @param data.variable
+ * @param data.x
+ * @param data.y
+ * @param data.z
+ * @param data.runId
+ * @returns NodeHistory Successful Response
+ * @throws ApiError
+ */
+export const getNodeHistory = (data: GetNodeHistoryData = {}): CancelablePromise<GetNodeHistoryResponse> => { return __request(OpenAPI, {
+    method: 'GET',
+    url: '/results/node-history',
+    query: {
+        model_name: data.modelName,
+        model_folder_name: data.modelFolderName,
+        output: data.output,
+        variable: data.variable,
+        x: data.x,
+        y: data.y,
+        z: data.z,
         run_id: data.runId
     },
     errors: {
@@ -1226,6 +1267,49 @@ export const generateClusterKey = (): CancelablePromise<GenerateClusterKeyRespon
 export const testClusterConnection = (): CancelablePromise<TestClusterConnectionResponse> => { return __request(OpenAPI, {
     method: 'POST',
     url: '/cluster/profile/test'
+}); };
+
+/**
+ * Get Am Report
+ * Hot spot summary of a run's last Exodus step; empty when the run has no layer/HDT fields.
+ * @param data The data for the request.
+ * @param data.modelName
+ * @param data.output
+ * @param data.modelFolderName
+ * @param data.runId
+ * @returns AmReport Successful Response
+ * @throws ApiError
+ */
+export const getAmReport = (data: GetAmReportData): CancelablePromise<GetAmReportResponse> => { return __request(OpenAPI, {
+    method: 'GET',
+    url: '/am/report',
+    query: {
+        model_name: data.modelName,
+        output: data.output,
+        model_folder_name: data.modelFolderName,
+        run_id: data.runId
+    },
+    errors: {
+        422: 'Validation Error'
+    }
+}); };
+
+/**
+ * Inspect Toolpath
+ * Summarize an uploaded G-code/KUKA program via PeriLab and recommend mesh settings for it.
+ * @param data The data for the request.
+ * @param data.requestBody
+ * @returns InspectResult Successful Response
+ * @throws ApiError
+ */
+export const inspectToolpath = (data: InspectToolpathData): CancelablePromise<InspectToolpathResponse> => { return __request(OpenAPI, {
+    method: 'POST',
+    url: '/am/inspect',
+    body: data.requestBody,
+    mediaType: 'application/json',
+    errors: {
+        422: 'Validation Error'
+    }
 }); };
 
 /**

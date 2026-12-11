@@ -32,6 +32,9 @@ from fastapi import HTTPException, status
 
 from .globals import log, perilab_api_timeout_seconds
 
+INSPECT_TIMEOUT = 300  # seconds; see PeriLabApiClient.inspect
+DOWNLOAD_READ_TIMEOUT = 300  # seconds between two chunks: a busy server can pause a large result download that long
+
 # Exact statuses the PeriLab API's JobStatus enum uses (support/jobs.py).
 # "completed" is neither active nor failed - it's the success terminal state.
 _ACTIVE_JOB_STATUSES = {"queued", "running"}
@@ -136,6 +139,22 @@ class PeriLabApiClient:
         if isinstance(data, dict):
             return str(data.get("version", data.get("perilab_version", "unknown")))
         return str(data)
+
+    def inspect(self, program_path: str, program_type: str) -> dict | None:
+        """POST /inspect: toolpath summary of a G-code (`Gcode`) or KUKA (`Kuka`) program. None if this PeriLab has
+        no such endpoint (404)."""
+        with open(program_path, "rb") as fh:
+            response = self._request(
+                "POST",
+                "/inspect",
+                allow_404=True,
+                files={"program": (os.path.basename(program_path), fh)},
+                data={"type": program_type},
+                # ponytail: each /inspect starts a PeriLab process that loads the licensed modules (~70 s today);
+                # drop back to the default timeout once PeriLab's /inspect skips that.
+                timeout=INSPECT_TIMEOUT,
+            )
+        return None if response.status_code == 404 else response.json()
 
     # --- job submission -------------------------------------------------------
 
@@ -253,15 +272,22 @@ class PeriLabApiClient:
         """Streams a result file to `dest` (Exodus output can be far too big to hold in memory) and returns its
         version (ETag, else size + mtime). If that equals `known_version`, the connection is closed after the headers
         and nothing is downloaded - the PeriLab API's FileResponse doesn't answer If-None-Match with a 304."""
-        with self._request("GET", f"/jobs/{job_id}/files/{file_path}", stream=True) as response:
+        with self._request(
+            "GET", f"/jobs/{job_id}/files/{file_path}", stream=True, timeout=(self.timeout, DOWNLOAD_READ_TIMEOUT)
+        ) as response:
             headers = response.headers
             version = headers.get("etag")
             if not version and headers.get("content-length") and headers.get("last-modified"):
                 version = f"{headers['content-length']}-{headers['last-modified']}"
             if version and version == known_version:
                 return version
-            with open(dest + ".part", "wb") as file:
-                for chunk in response.iter_content(chunk_size=1 << 20):
-                    file.write(chunk)
+            try:
+                with open(dest + ".part", "wb") as file:
+                    for chunk in response.iter_content(chunk_size=1 << 20):
+                        file.write(chunk)
+            except requests.RequestException as exc:
+                # A running job's Exodus file grows while it is sent (IncompleteRead), or a busy server stalls.
+                os.remove(dest + ".part")
+                raise PeriLabApiError(f"Download of {file_path} from PeriLab job {job_id} broke off: {exc}") from exc
         os.replace(dest + ".part", dest)  # readers never see a half-written file
         return version

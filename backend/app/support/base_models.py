@@ -34,6 +34,15 @@ class LicenseStatus(BaseModel):
     license_server_configured: bool
 
 
+class NodeHistory(BaseModel):
+    """One node's value over all steps - see routers/results.py get_node_history."""
+
+    node: int
+    position: List[float]
+    times: List[float]
+    values: List[float]
+
+
 class PointData(BaseModel):
     points: List[float]
     block_ids: List[float]
@@ -409,7 +418,7 @@ class NodeSet(Strict):
 
 
 class Discretization(Strict):
-    discType: str = "txt"  # "txt" | "e" | "gcode": mesh file format, set by the model/mesh upload
+    discType: str = "txt"  # "txt" | "e" | "gcode" | "kuka": mesh file format, set by the model/mesh upload
     params: dict[str, Any] = {}
     gcode: Optional[Gcode] = None
     nodeSets: List[NodeSet] = []

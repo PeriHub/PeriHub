@@ -19,7 +19,9 @@ signal to fall back on.
 import json
 import os
 import shutil
+import threading
 import time
+from collections import defaultdict
 from typing import Callable
 
 from fastapi import HTTPException
@@ -35,7 +37,7 @@ from .globals import (
     log,
     solver_backend_kind,
 )
-from .perilab_api_client import PeriLabApiClient
+from .perilab_api_client import PeriLabApiClient, PeriLabApiError
 
 
 class SolverBackend:
@@ -152,6 +154,9 @@ def _external_perilab_url() -> str:
 
 #: A running external job is re-synced at most this often, however often the result views poll.
 EXTERNAL_REFRESH_SECONDS = 30
+# The results view asks for several frames at once and each request syncs: one sync per folder at a time, the others
+# wait for it and then find it fresh. ponytail: per process - a lock file if the backend ever runs several workers.
+_sync_locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
 
 
 def result_cache_dir(job_id: str) -> str:
@@ -178,16 +183,24 @@ def fetch_external_results(
     `keep(name)` filters which files are mirrored."""
     folder = folder or result_cache_dir(job_id)
     state_path = state_path or _state_path(job_id)
+    with _sync_locks[state_path]:
+        return _sync(client, job_id, finished, folder, state_path, keep)
+
+
+def _sync(client: PeriLabApiClient, job_id: str, finished: bool, folder: str, state_path: str, keep) -> str:
     try:
         with open(state_path) as file:
             state = json.load(file)
     except (OSError, json.JSONDecodeError):
         state = {"versions": {}, "fetched_at": 0, "complete": False}
-    if state["complete"] or (not finished and time.time() - state["fetched_at"] < EXTERNAL_REFRESH_SECONDS):
+    fresh = time.time() - state["fetched_at"] < EXTERNAL_REFRESH_SECONDS
+    # A just-finished run is synced right away, but not again right after a failed download.
+    if state["complete"] or (fresh and (not finished or state.get("failed"))):
         return folder
 
     root = os.path.realpath(folder)
     versions = state["versions"]
+    failed = False
     for name in client.list_files(job_id):
         if keep is not None and not keep(name):
             continue
@@ -197,8 +210,12 @@ def fetch_external_results(
             continue
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         known = versions.get(name) if os.path.exists(dest) else None
-        versions[name] = client.download_file(job_id, name, dest, known_version=known)
-    state.update(fetched_at=time.time(), complete=finished)
+        try:
+            versions[name] = client.download_file(job_id, name, dest, known_version=known)
+        except PeriLabApiError as exc:  # the previous copy stays; a finished run is synced again later
+            log.warning("%s", exc)
+            failed = True
+    state.update(fetched_at=time.time(), complete=finished and not failed, failed=failed)
     os.makedirs(os.path.dirname(folder), exist_ok=True)
     with open(state_path, "w") as file:
         json.dump(state, file)

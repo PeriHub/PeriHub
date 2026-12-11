@@ -43,6 +43,14 @@ describe('material library mapping', () => {
     );
   });
 
+  it('drops the AM preset key (backend Material is strict)', () => {
+    const am: LibraryItemOut = {
+      ...item,
+      properties: { ...(item.properties as object), am: { block: { Density: 1 } } }
+    };
+    expect(fromLibrary(am, 1)).not.toHaveProperty('am');
+  });
+
   it('returns null for a material saved before PeriLab keys moved into params', () => {
     const old: LibraryItemOut = {
       ...item,

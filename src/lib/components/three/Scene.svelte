@@ -18,11 +18,13 @@ gradient.
     resolution: number;
     minValue: number;
     maxValue: number;
+    onpick?: (position: [number, number, number]) => void;
   }
 
-  let { points, values, radius, resolution, minValue, maxValue }: Props = $props();
+  let { points, values, radius, resolution, minValue, maxValue, onpick }: Props = $props();
 
   let cameraRig: CameraRig | undefined = $state();
+  let cloud: SphereCloud | undefined = $state();
 
   // Called from the parent via bind:this={scene}; scene.resetCamera().
   export function resetCamera() {
@@ -51,6 +53,37 @@ gradient.
     return image;
   }
 
+  // A click (pointer barely moved since press, so not an orbit drag) picks the point under the cursor.
+  $effect(() => {
+    if (!onpick) return;
+    const element = renderer.domElement;
+    let down: [number, number] | undefined;
+    const ondown = (e: PointerEvent) =>
+      (down = e.button === 0 ? [e.clientX, e.clientY] : undefined);
+    // On window: the camera controls capture the pointer, so the canvas never sees the pointerup.
+    const onup = (e: PointerEvent) => {
+      const start = down;
+      down = undefined;
+      if (e.button !== 0 || !start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 4)
+        return;
+      const rect = element.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(ndc, camera.current);
+      const i = cloud?.pick(raycaster);
+      if (i !== undefined) onpick([points[3 * i]!, points[3 * i + 1]!, points[3 * i + 2]!]);
+    };
+    element.addEventListener('pointerdown', ondown);
+    window.addEventListener('pointerup', onup);
+    return () => {
+      element.removeEventListener('pointerdown', ondown);
+      window.removeEventListener('pointerup', onup);
+    };
+  });
+
   const colorFor = $derived((value: number, target: THREE.Color) =>
     valueToColor(value, minValue, maxValue, target)
   );
@@ -63,4 +96,4 @@ gradient.
 
 <T.Color attach="background" args={[viewStore.sceneBackground]} />
 
-<SphereCloud {points} {values} {radius} {resolution} {colorFor} />
+<SphereCloud bind:this={cloud} {points} {values} {radius} {resolution} {colorFor} />

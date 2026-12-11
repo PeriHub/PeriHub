@@ -15,6 +15,7 @@ import numpy as np
 from exodusreader import exodusreader
 
 from ..base_models import ColumnSummary, OutputSummary, VariableRange
+from ..netcdf_lock import lock
 
 
 def _range(values) -> VariableRange:
@@ -24,7 +25,7 @@ def _range(values) -> VariableRange:
 
 def exodus_summary(path: str, name: str) -> Optional[OutputSummary]:
     """`name`'s variables at the last written step; None if the file has no time steps yet."""
-    with netCDF4.Dataset(path) as nc:
+    with lock, netCDF4.Dataset(path) as nc:
         times = np.asarray(nc.variables["time_whole"][:], dtype=float)
     if times.size == 0:
         return None

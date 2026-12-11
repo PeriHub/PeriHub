@@ -1,6 +1,6 @@
-export type MeshType = 'txt' | 'e' | 'gcode';
+export type MeshType = 'txt' | 'e' | 'gcode' | 'kuka';
 
-export const MESH_EXTENSIONS = '.txt,.e,.g,.gcode';
+export const MESH_EXTENSIONS = '.txt,.e,.g,.gcode,.src';
 
 /** The discretization type of an uploaded mesh file (`discType`), or null if it isn't a mesh. */
 export function meshTypeFromFilename(name: string): MeshType | null {
@@ -9,5 +9,6 @@ export function meshTypeFromFilename(name: string): MeshType | null {
   if (ext === 'txt') return 'txt';
   if (ext === 'e' || ext === 'g') return 'e';
   if (ext === 'gcode') return 'gcode';
+  if (ext === 'src') return 'kuka';
   return null;
 }

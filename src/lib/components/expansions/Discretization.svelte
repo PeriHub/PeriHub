@@ -73,10 +73,13 @@
   {/each}
   <AddButton noun="node set" items={discretization.nodeSets} onclick={addNodeSet} />
 
-  {#if discretization.discType === 'gcode' && discretization.gcode != null}
+  {#if (discretization.discType === 'gcode' || discretization.discType === 'kuka') && discretization.gcode != null}
     <div class="border-border space-y-3 border-t pt-3">
       <SchemaParams
-        entry={node(['Gcode'], sections.discretization)}
+        entry={node(
+          [discretization.discType === 'kuka' ? 'Kuka' : 'Gcode'],
+          sections.discretization
+        )}
         values={discretization.gcode.params!}
         idPrefix="gcode"
       />

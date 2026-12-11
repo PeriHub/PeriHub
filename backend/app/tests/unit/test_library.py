@@ -83,3 +83,20 @@ def test_private_model_config_visible_to_org_admin(client):
     assert [(c["name"], c["can_edit"]) for c in client.get("/library/model-config", headers=admin).json()] == [
         ("Cfg", True)
     ]
+
+
+def test_am_presets_seed_is_public_and_idempotent(client):
+    from backend.app.support.am_presets import seed
+
+    for _ in range(2):
+        with base.SessionLocal() as db:
+            seed(db)
+            db.commit()
+    _signup(client, "admin@x.de")
+    member = _signup(client, "member@x.de")
+    items = client.get("/library/material", headers=member).json()
+    assert {m["name"] for m in items} == {"PLA", "ABS", "PETG"}
+    assert all(m["tags"] == ["am"] and m["source"] == "PeriHub built-in" and not m["can_edit"] for m in items)
+    pla = next(m for m in items if m["name"] == "PLA")["properties"]["am"]
+    assert pla["block"] == {"Density": 1.31e-9, "Specific Heat Capacity": 1800.0e6}
+    assert pla["additive"]["Print Temperature"] == 653.15

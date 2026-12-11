@@ -63,4 +63,6 @@ def get_public_config() -> dict:
         # Slurm cluster jobs with the user's own login (ee/cluster.py): licensed and an admin allowed a host.
         "cluster_solver": bool(cluster_hosts) and has_feature("cluster_jobs"),
         "cluster_hosts": sorted(cluster_hosts),
+        # The AM page (ee/am.py).
+        "am_enabled": has_feature("additive"),
     }

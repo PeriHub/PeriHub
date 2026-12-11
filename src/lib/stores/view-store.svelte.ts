@@ -124,6 +124,8 @@ class ViewStore {
       filename: image.filename
     };
   }
+  // Printed polylines of the last inspected AM toolpath (`/am/inspect` info.paths), drawn by ToolpathView.
+  toolpath = $state.raw<{ layer: number; points: number[][] }[] | null>(null);
   // Parsed live from the streamed log text - see parseLogProgress. null
   // until PeriLab's log contains at least one recognized progress line.
   logProgress = $derived(parseLogProgress(this.logOutput));

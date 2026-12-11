@@ -14,6 +14,7 @@
 
 <script lang="ts">
   import { LineChart } from 'layerchart';
+  import { formatNumber } from '$lib/utils/number-format';
 
   interface Series {
     name: string;
@@ -28,10 +29,19 @@
     yLabel?: string;
     /** Off when the caller already names the series (e.g. ChartView's colored column toggles). */
     legend?: boolean;
+    /** Click in the plot: the x value of the nearest point. */
+    onxclick?: (x: number) => void;
     class?: string;
   }
 
-  let { series, xLabel = '', yLabel = '', legend = true, class: className = '' }: Props = $props();
+  let {
+    series,
+    xLabel = '',
+    yLabel = '',
+    legend = true,
+    onxclick,
+    class: className = ''
+  }: Props = $props();
 
   // Bound to LineChart's xDomain: undefined means "full extent". Set by
   // dragging a selection (brush), cleared by the reset button below.
@@ -64,28 +74,15 @@
     label: 'fill-muted-foreground text-xs'
   };
 
-  // Simulation output ranges over many orders of magnitude in the same
-  // chart (near-zero forces alongside triple-digit displacements), so a
-  // fixed-decimal tick format shows "0.00" for most of the smaller series.
-  // Format ticks in scientific notation instead. Guard against non-number
-  // input defensively - a thrown error while formatting one tick can take
-  // down the whole axis (both the label AND its tick mark), which is why
-  // ticks disappeared entirely rather than just rendering wrong.
-  const scientific = (digits: number) => (value: unknown) => {
-    const num = typeof value === 'number' ? value : Number(value);
-    return Number.isFinite(num) ? num.toExponential(digits) : String(value ?? '');
-  };
-  const scientificFormat = scientific(1);
+  // Plain numbers where they read well, scientific where output spans orders of magnitude (see formatNumber).
+  const tickFormat = (value: unknown) => formatNumber(value, 4);
   // The tooltip is for reading values - layerchart's default rounds small ones to 0.0.
-  const tooltipFormat = scientific(3);
+  const tooltipFormat = (value: unknown) => formatNumber(value, 5);
 
-  // layerchart's default padding is sized for short, fixed-decimal tick
-  // labels. Scientific notation ticks ("1.23e+2") are wider, and the
-  // reserved bottom space also needs to fit the x-axis title above the
-  // legend row rendered below the chart - otherwise the title overflows
-  // the plot area and renders on top of/underneath the legend. Widen
-  // left/bottom padding to fit both.
-  const chartPadding = { top: 8, right: 16, bottom: 48, left: 64 };
+  const showLegend = $derived(legend && series.length > 1);
+  // Wide left side for scientific ticks ("1.2e+5"); the bottom fits ticks plus the x-axis title. The legend sits
+  // above the plot (at the bottom it covered the x-axis title), so reserve a row for it there.
+  const chartPadding = $derived({ top: showLegend ? 28 : 8, right: 16, bottom: 40, left: 64 });
 </script>
 
 <div class="relative flex h-[28rem] w-full flex-col {className}">
@@ -103,8 +100,9 @@
     x="x"
     y="y"
     series={lcSeries}
-    legend={legend && series.length > 1}
+    legend={showLegend}
     points={false}
+    ontooltipclick={(_e, { data }) => onxclick?.(Number(data?.x))}
     bind:xDomain
     padding={chartPadding}
     brush={{
@@ -118,12 +116,12 @@
       }
     }}
     props={{
-      xAxis: { label: xLabel, classes: axisClasses, format: scientificFormat, tickOcclusion: true },
-      yAxis: { label: yLabel, classes: axisClasses, format: scientificFormat, tickOcclusion: true },
+      xAxis: { label: xLabel, classes: axisClasses, format: tickFormat, tickOcclusion: true },
+      yAxis: { label: yLabel, classes: axisClasses, format: tickFormat, tickOcclusion: true },
       grid: { class: 'stroke-border/40' },
       rule: { class: 'stroke-border' },
       legend: {
-        placement: 'bottom',
+        placement: 'top',
         classes: { root: 'text-xs shrink-0', label: 'text-muted-foreground text-xs' }
       },
       tooltip: {

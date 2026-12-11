@@ -3,7 +3,7 @@
 Squashed from all pre-4.0 migrations (no release shipped them). A database created from the old chain records
 "0007_cluster_profiles" in alembic_version; run `alembic stamp --purge head` on it once - the schema is identical
 except that its unused `projects`/`project_memberships` tables and nullable `project_id` columns stay behind
-(harmless; drop them by hand if wanted).
+(harmless; drop them by hand if wanted). Also seeds the AM material presets.
 
 Revision ID: 0001_initial
 Revises:
@@ -11,10 +11,13 @@ Create Date: 2026-12-07
 
 """
 
+import uuid
+from datetime import datetime, timezone
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
+from app.support.am_presets import AM_PRESETS, SYSTEM_EMAIL
 
 revision: str = "0001_initial"
 down_revision: Union[str, None] = None
@@ -177,6 +180,64 @@ def upgrade() -> None:
         sa.Column("public_key", sa.Text(), nullable=True),
         sa.Column("private_key_enc", sa.Text(), nullable=True),
         sa.Column("host_key", sa.Text(), nullable=True),
+    )
+
+    # AM material presets: system user + public PLA/PETG/ABS library materials. Plain table inserts, not the ORM
+    # models (support/am_presets.seed): a later migration adding a column would break them on an empty database.
+    now = datetime.now(timezone.utc)
+    owner_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, SYSTEM_EMAIL))
+    op.bulk_insert(
+        sa.table(
+            "users",
+            sa.column("id"),
+            sa.column("email"),
+            sa.column("display_name"),
+            sa.column("auth_provider"),
+            sa.column("role"),
+            sa.column("is_active", sa.Boolean),
+            sa.column("created_at", sa.DateTime(timezone=True)),
+            sa.column("notify_job_emails", sa.Boolean),
+        ),
+        [
+            {
+                "id": owner_id,
+                "email": SYSTEM_EMAIL,
+                "display_name": "PeriHub",
+                "auth_provider": "local",
+                "role": "viewer",
+                "is_active": True,
+                "created_at": now,
+                "notify_job_emails": False,
+            }
+        ],
+    )
+    op.bulk_insert(
+        sa.table(
+            "materials",
+            sa.column("id"),
+            sa.column("owner_id"),
+            sa.column("name"),
+            sa.column("properties", sa.JSON),
+            sa.column("visibility"),
+            sa.column("source"),
+            sa.column("created_at", sa.DateTime(timezone=True)),
+            sa.column("updated_at", sa.DateTime(timezone=True)),
+            sa.column("tags", sa.JSON),
+        ),
+        [
+            {
+                "id": str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{SYSTEM_EMAIL}/{p['name']}")),
+                "owner_id": owner_id,
+                "name": p["name"],
+                "properties": p["properties"],
+                "visibility": "public",
+                "source": p["source"],
+                "created_at": now,
+                "updated_at": now,
+                "tags": p["tags"],
+            }
+            for p in AM_PRESETS
+        ],
     )
 
 

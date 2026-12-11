@@ -14,6 +14,9 @@
   import { loadPublicConfig } from '$lib/config';
   import { refreshModelFromBackend, modelNeedsRefresh } from '$lib/utils/modelSync';
   import { isPublicPath } from '$lib/utils/public-routes';
+  import { amModelData } from '$lib/utils/am-deck';
+  import type { ModelData } from '$lib/client';
+  import defaultModel from '../../backend/app/assets/default_model.json';
 
   let { children } = $props();
 
@@ -21,9 +24,18 @@
   // manages its own fixed-height layout and doesn't want the footer eating
   // into that budget or the page becoming scrollable as a whole. Every
   // other route keeps the normal document flow with the footer.
-  const isFullScreenTool = $derived($page.url.pathname === '/perihub');
+  const isFullScreenTool = $derived(['/perihub', '/am'].includes($page.url.pathname));
 
   function resetData() {
+    // /am has no backend config to reload: rebuild its deck from the defaults, keeping the process.
+    if (modelStore.workspace === 'am') {
+      const process = modelStore.modelData.additive?.[0]?.params?.['Additive Model'];
+      modelStore.modelData = amModelData(
+        structuredClone(defaultModel) as ModelData,
+        process === 'Goldak' ? 'Goldak' : 'Simple'
+      );
+      return;
+    }
     refreshModelFromBackend(modelStore.selectedModel.file);
   }
 
@@ -66,7 +78,8 @@
       // selectedModel and modelData/modelParams belong to different models
       // after drifting apart between sessions). If they already match, the
       // cache is left alone so in-progress edits survive a reload.
-      if (modelNeedsRefresh(modelStore.selectedModel.file)) {
+      // /am has no backend config (its deck is built by amModelData), so a reload keeps what is saved.
+      if (modelStore.workspace !== 'am' && modelNeedsRefresh(modelStore.selectedModel.file)) {
         resetData();
       }
 
