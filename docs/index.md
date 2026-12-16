@@ -80,41 +80,15 @@ simulation log.
 5. **Plot and analyze.** Plot a quantity against time (for example, force vs.
    displacement), and use the built-in tools to study the resulting cracks.
 
-### Generate model
-
-![](/assets/gif/generateModel.gif)
-
-### View generated mesh
-
-![](/assets/gif/viewMesh.gif)
-
-### Edit input deck
-
-![](/assets/gif/editInputDeck.gif)
-
-### Submit model
-
-![](/assets/gif/runModel.gif)
-
-### Analyse results
-
-![](/assets/gif/analyseResults.gif)
-
-### Plot results
-
-![](/assets/gif/plotResults.gif)
-
-### Analyse fracture
-
-![](/assets/gif/analyseFracture.gif)
+**[First Simulation](FirstSimulation.html)** shows these steps with pictures.
 
 ## Where to go next
 
-- **[Getting Started](/GettingStarted.html)** — install and run PeriHub yourself,
+- **[Getting Started](GettingStarted.html)** — install and run PeriHub yourself,
   or find the hosted version.
-- **[First Simulation](/FirstSimulation.html)** — walk through a complete
+- **[First Simulation](FirstSimulation.html)** — walk through a complete
   simulation from start to finish.
-- **[Input reference](/input.html)** — what each setting in the Setup panel does.
-- **[Output reference](/output.html)** — how to view and download your results.
-- **[Models](/models.html)** — the built-in models and how to bring your own.
-- **[FAQ](/FAQ.html)** — common questions.
+- **[Input reference](input.html)** — what each setting in the Setup panel does.
+- **[Output reference](output.html)** — how to view and download your results.
+- **[Models](models.html)** — the built-in models and how to bring your own.
+- **[FAQ](FAQ.html)** — common questions.

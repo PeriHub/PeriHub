@@ -26,4 +26,4 @@ simulations on more powerful hardware.
 
 > **Note:** if you are running PeriHub yourself for the first time, leave the
 > cluster at its default (the local solver) and make sure the `perilab` container
-> is running. See **[Getting Started](/GettingStarted.html)**.
+> is running. See **[Getting Started](../GettingStarted.html)**.

@@ -14,7 +14,7 @@ results.
 
 When you first open PeriHub the built-in models are shown automatically. You can
 pick one and start editing it, or **upload your own** model — a saved configuration
-you exported earlier as a JSON file. See **[First Simulation](/FirstSimulation.html)**
+you exported earlier as a JSON file. See **[First Simulation](FirstSimulation.html)**
 for the full walkthrough.
 
 ## Built-in models
@@ -41,4 +41,4 @@ from there.
 
 You are not limited to the built-in models. Describe your own in YAML, or in
 Python when you need custom logic, on the **Models** page. See
-**[Own Models](/OwnModels.html)** for how to write one.
+**[Own Models](OwnModels.html)** for how to write one.

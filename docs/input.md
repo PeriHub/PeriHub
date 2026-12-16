@@ -19,30 +19,30 @@ forward, and only expand the later ones if your model needs them.
 
 These panels build the shape of your part.
 
-- **[Model](/input/Model.html)** — choose a built-in shape or upload your own; set the size.
-- **[Discretization](/input/Discretization.html)** — decide how the part is divided into tiny points (the mesh).
-- **[Blocks](/input/Blocks.html)** — split the part into regions and assign a material + damage model.
+- **[Model](input/Model.html)** — choose a built-in shape or upload your own; set the size.
+- **[Discretization](input/Discretization.html)** — decide how the part is divided into tiny points (the mesh).
+- **[Blocks](input/Blocks.html)** — split the part into regions and assign a material + damage model.
 
 ## Physics
 
 These panels describe how the part behaves.
 
-- **[Material](/input/Material.html)** — choose the material and the property values it needs.
-- **[Thermal](/input/Thermal.html)** — heat and temperature effects (optional).
-- **[Additive](/input/Additive.html)** — additive manufacturing / 3-D printing simulation (optional).
-- **[Damage Models](/input/DamageModels.html)** — when and how bonds break (i.e. when the material cracks).
-- **[Contact](/input/Contact.html)** — prevent regions from passing through each other (optional).
+- **[Material](input/Material.html)** — choose the material and the property values it needs.
+- **[Thermal](input/Thermal.html)** — heat and temperature effects (optional).
+- **[Additive](input/Additive.html)** — additive manufacturing / 3-D printing simulation (optional).
+- **[Damage Models](input/DamageModels.html)** — when and how bonds break (i.e. when the material cracks).
+- **[Contact](input/Contact.html)** — prevent regions from passing through each other (optional).
 
 ## Simulation
 
 These panels control how the run is executed and what is recorded.
 
-- **[Boundary Conditions](/input/BoundaryConditions.html)** — fix regions in place, or move/pull them.
-- **[Bond Filters](/input/BondFilters.html)** — keep certain bonds in or out (optional).
-- **[Output](/input/Output.html)** — which quantities to save and how often.
-- **[Solver](/input/Solver.html)** — time steps, accuracy, and how the math is solved.
-- **[Deviations](/input/Deviations.html)** — compare against a real experiment (not available for guests).
-- **[Job](/input/Job.html)** — where to run the simulation and how many processors to use (shown only with a cluster).
+- **[Boundary Conditions](input/BoundaryConditions.html)** — fix regions in place, or move/pull them.
+- **[Bond Filters](input/BondFilters.html)** — keep certain bonds in or out (optional).
+- **[Output](input/Output.html)** — which quantities to save and how often.
+- **[Solver](input/Solver.html)** — time steps, accuracy, and how the math is solved.
+- **[Deviations](input/Deviations.html)** — compare against a real experiment (not available for guests).
+- **[Job](input/Job.html)** — where to run the simulation and how many processors to use (shown only with a cluster).
 
 Tip: open the panel to read the description of each field, then set the value.
 You can always expand or collapse every panel at once with the button at the top

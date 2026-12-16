@@ -24,4 +24,4 @@ and any messages the solver prints.
 
 | Input file | Log file |
 | :--------: | :------: |
-| ![drawing](/assets/images/textView1.PNG) | ![drawing](/assets/images/textView2.PNG) |
+| ![drawing](../assets/images/textView1.PNG) | ![drawing](../assets/images/textView2.PNG) |

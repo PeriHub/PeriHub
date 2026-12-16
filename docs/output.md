@@ -14,7 +14,7 @@ It shows two things at once:
   delete results, and to make a plot.
 - A **Results view** that renders your data.
 
-See also **[First Simulation](/FirstSimulation.html)** for the same steps written
+See also **[First Simulation](FirstSimulation.html)** for the same steps written
 out as a walkthrough.
 
 ## Viewing results

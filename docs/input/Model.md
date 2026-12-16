@@ -14,7 +14,7 @@ You can pick one of the built-in models or upload your own.
 
 Open the actions bar at the top of the Setup panel to select the model. You can
 load a saved model, download the current one, or browse the built-in models. See
-**[Models](/models.html)** for the full list.
+**[Models](../models.html)** for the full list.
 
 ## Size
 

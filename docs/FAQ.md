@@ -41,7 +41,7 @@ and measuring material properties.
 
 The loop is: generate a model → configure material, blocks, and boundary
 conditions → submit the job → view and plot the results → download them. See
-**[First Simulation](/FirstSimulation.html)** for a complete walkthrough.
+**[First Simulation](FirstSimulation.html)** for a complete walkthrough.
 
 ### Is PeriHub free to use?
 
@@ -54,7 +54,7 @@ license change remain Apache-2.0. See the
 
 ### How do I install and run it myself?
 
-Use Docker Compose. See **[Getting Started](/GettingStarted.html)** for the
+Use Docker Compose. See **[Getting Started](GettingStarted.html)** for the
 full step-by-step.
 
 ### How large a simulation can I run?

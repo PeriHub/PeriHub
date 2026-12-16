@@ -27,4 +27,4 @@ Use your mouse to navigate: **drag to rotate**, **scroll to zoom**, and
 
 | Model view | VTK view |
 | :--------: | :------: |
-| ![drawing](/assets/images/modelView1.PNG) | ![drawing](/assets/images/modelView2.PNG) |
+| ![drawing](../assets/images/modelView1.PNG) | ![drawing](../assets/images/modelView2.PNG) |

@@ -8,7 +8,7 @@ nav_order: 2
 
 This guide installs PeriHub on your own computer or server. If your organization
 already hosts PeriHub, open its address in a browser, log in and continue with
-**[First Simulation](/FirstSimulation.html)**.
+**[First Simulation](FirstSimulation.html)**.
 
 You need [Git](https://git-scm.com/downloads) and
 [Docker Desktop](https://www.docker.com/products/docker-desktop/) (on Linux, Docker
@@ -45,7 +45,7 @@ Then open [http://localhost:8080](http://localhost:8080) and create an account. 
 first account becomes the administrator.
 
 A short tour shows you around the first time you open the editor. The **?** button in
-the header starts it again. Now run your **[First Simulation](/FirstSimulation.html)**.
+the header starts it again. Now run your **[First Simulation](FirstSimulation.html)**.
 
 ## Stop and update
 
