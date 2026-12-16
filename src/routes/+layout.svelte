@@ -10,7 +10,7 @@
   import { modelStore } from '$lib/stores/model-store.svelte';
   import { initAuth } from '$lib/auth/oauth';
   import { authStore } from '$lib/stores/auth-store.svelte';
-  import { loadPublicConfig } from '$lib/config';
+  import { loadPublicConfig, publicConfig } from '$lib/config';
   import { refreshModelFromBackend, modelNeedsRefresh } from '$lib/utils/modelSync';
   import { isPublicPath } from '$lib/utils/public-routes';
 
@@ -52,6 +52,7 @@
       await loadPublicConfig();
 
       modelStore.initialiseStore();
+      if (publicConfig.amEnabled) modelStore.useLicensedStart();
 
       if (!skipsOwnInitAuth) {
         await initAuth();

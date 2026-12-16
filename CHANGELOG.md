@@ -16,7 +16,7 @@ All notable changes to this project will be documented in this file.
   "Additional PeriLab parameters" (`npm run perilab-schema`)
 - Focus (use case) and Basic/Expert level in the workspace; focuses are self-contained modules in `src/lib/focus`
 - Materials library and shared model configs
-- G-code example and the PeriHub logo as the default model
+- G-code example (PeriHub logo); it is the start model with the additive license, otherwise the dogbone
 
 **Models**
 

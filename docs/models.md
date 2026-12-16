@@ -24,20 +24,21 @@ mechanics research. Each one is a small, well-understood experiment that is hand
 for learning the software or for checking your setup. They show up in the model
 list when you open PeriHub.
 
-| Model                  | What it is                                                         |
-| ---------------------- | ------------------------------------------------------------------ |
-| Compact Tension        | A plate with a notch, pulled at two points. A classic crack study. |
-| Double Cantilever Beam | Two beams popened apart, used to study crack growth.               |
-| Dogbone                | A tensile specimen (wide narrow "dogbone" shape) pulled apart.     |
-| End Notched Flexure    | A beam with a pre-cut notch, bent until it breaks.                 |
-| Kalthoff–Winkler       | A plate struck by a projectile, used to study fast fracture.       |
-| Plate with a Hole      | A plate with a hole, used to study stress around openings.         |
+| Model                  | What it is                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| Compact Tension        | A plate with a notch, pulled at two points. A classic crack study.                             |
+| Double Cantilever Beam | Two beams opened apart, used to study crack growth.                                            |
+| Dogbone                | A tensile specimen (wide narrow "dogbone" shape) pulled apart.                                 |
+| End Notched Flexure    | A beam with a pre-cut notch, bent until it breaks.                                             |
+| Kalthoff–Winkler       | A plate struck by a projectile, used to study fast fracture.                                   |
+| PeriHub Logo           | The PeriHub logo as a small 3D print, for trying out additive manufacturing (needs a license). |
+| Plate with a Hole      | A plate with a hole, used to study stress around openings.                                     |
 
 The default settings for each are good starting points, so try one and adjust
 from there.
 
 ## Your own models
 
-You are not limited to the built-in models. If you write a model in Python, you
-can drop it into a folder and PeriHub will load it into the model list. See
-**[Own Models](/OwnModels.html)** for how to write and add one.
+You are not limited to the built-in models. Describe your own in YAML, or in
+Python when you need custom logic, on the **Models** page. See
+**[Own Models](/OwnModels.html)** for how to write one.

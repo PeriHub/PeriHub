@@ -36,7 +36,7 @@ export function refreshModelFromBackend(modelFile: string) {
 }
 
 /** Whether the backend has a model of this name, as opposed to the workspace of an uploaded mesh. The mesh source
- *  can't tell: G-code examples such as the default PeriHubLogo are predefined models with an uploaded mesh. */
+ *  can't tell: G-code examples such as PeriHubLogo are predefined models with an uploaded mesh. */
 export async function isPredefined(modelFile: string): Promise<boolean> {
   try {
     return (await listPerihubModels()).some((m) => m.file === modelFile);

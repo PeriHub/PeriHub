@@ -142,7 +142,7 @@ test('solver and material forms follow the PeriLab schema', async ({ page }) => 
   await page.getByRole('button', { name: /^Solver\b/ }).click();
   await expect(page.getByRole('spinbutton', { name: 'Number of Steps' })).toHaveCount(0);
   await page.getByRole('button', { name: /^Material\b/ }).click();
-  // The materials depend on the default model (PeriHubLogo from the backend has none), so add one and check that
+  // The materials depend on the default model (no backend here), so add one and check that
   // (the last): "Add material" creates an isotropic plane stress PD Solid Elastic one, "Duplicate <last>" copies
   // an isotropic default one. getByRole for the same reason as Final Time: C11 is required once anisotropic.
   // Young's Modulus is a textbox: the schema also accepts a data file path for it.
@@ -301,3 +301,19 @@ test('the tour opens by itself on a first visit, and Escape or Skip closes it', 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('tour-spotlight')).toHaveCount(0);
 });
+
+for (const [licence, amEnabled, start] of [
+  ['without', false, 'Dogbone'],
+  ['with', true, 'PeriHubLogo']
+] as const) {
+  test(`a first visit ${licence} the additive licence starts with ${start}`, async ({ page }) => {
+    await page.route('**/api/config/public', (route) =>
+      route.fulfill({
+        json: { deployment_mode: 'community', guest_access: true, am_enabled: amEnabled }
+      })
+    );
+    const config = page.waitForRequest(/\/models\/[^/]+\/config$/);
+    await page.goto('/perihub');
+    expect(new URL((await config).url()).pathname).toContain(`/models/${start}/config`);
+  });
+}

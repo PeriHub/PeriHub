@@ -8,15 +8,16 @@ function browser() {
   return typeof window !== 'undefined';
 }
 
+// Opened on a first visit. The logo is an additive model, which PeriLab only runs with a license.
+const START_MODEL = { title: 'Dogbone', file: 'Dogbone' };
+const LICENSED_START_MODEL = { title: 'PeriHub Logo', file: 'PeriHubLogo' };
+
 class ModelStore {
   modelData = $state<ModelData>(structuredClone(defaultModel) as ModelData);
   availableModels = $state<ListPerihubModelsResponse>([]);
   // @ts-expect-error the generated schema's `example` is typed loosely
   modelParams = $state<Valves>({ ...ValvesSchema.example });
-  selectedModel = $state<{ title: string; file: string }>({
-    title: 'PeriHub Logo',
-    file: 'PeriHubLogo'
-  });
+  selectedModel = $state<{ title: string; file: string }>({ ...START_MODEL });
   // Which model's config/valves are currently loaded into modelData /
   // modelParams (null until a real fetch happens - the schema `example`
   // defaults above never set these). Compared against selectedModel.file
@@ -48,13 +49,20 @@ class ModelStore {
     const selectedModel = localStorage.getItem('selectedModel');
     this.selectedModel = selectedModel
       ? structuredClone(JSON.parse(selectedModel))
-      : { title: 'PeriHub Logo', file: 'PeriHubLogo' };
+      : { ...START_MODEL };
     const modelParams = localStorage.getItem('modelParams');
     this.modelParams = modelParams
       ? structuredClone(JSON.parse(modelParams))
       : { ...ValvesSchema.example };
     this.modelDataFile = localStorage.getItem('modelDataFile');
     this.modelParamsFile = localStorage.getItem('modelParamsFile');
+  }
+
+  /** With the additive license, a first visit (no model loaded yet) starts with the logo. */
+  useLicensedStart() {
+    if (!this.modelDataFile && this.selectedModel.file === START_MODEL.file) {
+      this.selectedModel = { ...LICENSED_START_MODEL };
+    }
   }
 }
 
