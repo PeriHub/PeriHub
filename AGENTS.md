@@ -4,21 +4,21 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## Overview
 
-PeriHub is a web platform for peridynamics simulations: a FastAPI backend (`backend/`) plus a Svelte 5/SvelteKit frontend (repo root), deployed with docker-compose alongside a Postgres database (`perihub_db`) and a `perilab` container that runs the PeriLab.jl solver behind the PeriLab HTTP API.
+PeriHub is a web platform for peridynamics simulations: a FastAPI backend (`backend/`) plus a Svelte 5/SvelteKit frontend (repo root), deployed with docker-compose alongside a `perilab` container that runs the PeriLab.jl solver behind the PeriLab HTTP API. Data is in a SQLite file by default; Postgres (`perihub_db`, compose profile `postgres`) is the option for many users, so migrations and queries must work on both.
 
 ## Commands
 
 ### Full stack
 
 ```bash
-cp .env.example .env   # configure (DATABASE_URL, SESSION_SECRET, GUEST_ACCESS, OAUTH_*, LICENSE_*, ...)
+cp .env.example .env   # fill in SESSION_SECRET
 docker compose up      # frontend at http://localhost:8080
 ```
 
-To submit jobs in dev mode, start the DB and solver (PeriLab API is published on host port 3000, matching the `LOCAL_PERILAB_API_URL` default):
+To submit jobs in dev mode, start the solver (PeriLab API is published on host port 3000, matching the `LOCAL_PERILAB_API_URL` default):
 
 ```bash
-docker compose up perihub_db perilab -d
+docker compose up perilab -d
 ```
 
 ### Backend
@@ -26,9 +26,8 @@ docker compose up perihub_db perilab -d
 ```bash
 pip install "fastapi[standard]"
 pip install -r backend/requirements.txt -r backend/requirements-dev.txt
-pip install git+https://github.com/JTHesse/crackpy.git   # crack analysis dependency
 
-cd backend && alembic upgrade head   # create/migrate the DB schema (needs DATABASE_URL)
+cd backend && alembic upgrade head   # create/migrate the DB schema (SQLite file backend/app/data/perihub.db unless DATABASE_URL is set)
 
 backend/dev.sh             # API at http://localhost:8000, docs at /docs; reloads on code changes only (not `fastapi dev`:
                            # it also watches simulation data and hangs on reload while a log stream is open)
@@ -80,16 +79,16 @@ npm run perilab-schema   # writes src/lib/perilab/schema.json - commit it; never
 ### Backend (`backend/app`)
 
 - `main.py` — FastAPI app; mounts routers, serves `/assets`, `/health`, and `/openapi.agent.json` (the workflow subset of the spec for spec-only agents — `AGENT_OPERATIONS` lists the operation ids). Lifespan installs own-model requirements and checks the DB connection.
-- `routers/` — one module per API tag. Simulation: `generate` (models/mesh), `model` (model/input-deck CRUD), `upload`, `jobs` (run/cancel/status, run listing, `/{run_id}/log`), `results`, `energy`, `delete`, `docs`. Platform: `auth` (local email/password), `api_keys` (self-service API keys), `config` (`GET /config/public`), `library` (shared model configs/materials), `projects`, `teams`, `usage`, `license`, `admin` (admin page: users, jobs, settings, audit log; all behind `require_admin`; the first user in an org becomes admin via `rbac.ensure_first_admin`). Each endpoint sets an `operation_id`; the OpenAPI schema is the contract for the frontend client.
-- `support/globals.py` — all configuration comes from env vars loaded from `.env` (`.env.example` documents them): `GUEST_ACCESS`, `DEPLOYMENT_MODE` (community/enterprise), `MAX_NODES`, `DATABASE_URL`, `SESSION_SECRET`, `LOCAL_PERILAB_API_URL`, `SOLVER_BACKEND` (optional, default `local`; not in `.env.example`) + `EXTERNAL_PERILAB_URL`, job limits (`MAX_CONCURRENT_LOCAL_JOBS`, `MAX_CONCURRENT_JOBS_PER_USER`), `OAUTH_*`, `LICENSE_*`, `SMTP_*`/`PUBLIC_URL` (mail via `mailer.py`: password reset, job notifications). Some settings (e.g. `EXTERNAL_PERILAB_URL`, job limits, guest access) can be overridden at runtime from the admin page (`admin_settings.py`, DB row wins over env).
-- `db/` — SQLAlchemy engine/session (`base.py`, `get_db` dependency) and ORM models (`models.py`: Organization, User, OAuthIdentity, ApiKey, AdminSetting, Team, TeamMembership, Project, ProjectMembership, JobQueueEntry, ModelConfig, Material). Accounts (including guests), sharing and job submission require it.
+- `routers/` — one module per API tag. Simulation: `generate` (models/mesh), `model` (model/input-deck CRUD), `upload`, `jobs` (run/cancel/status, run listing, `/{run_id}/log`), `results`, `energy`, `delete`, `docs`. Platform: `auth` (local email/password), `api_keys` (self-service API keys), `config` (`GET /config/public`), `library` (shared model configs/materials), `teams`, `usage`, `license`, `admin` (admin page: users, jobs, settings, audit log; all behind `require_admin`; the first user in an org becomes admin via `rbac.ensure_first_admin`). Each endpoint sets an `operation_id`; the OpenAPI schema is the contract for the frontend client.
+- `support/globals.py` — all configuration comes from env vars loaded from `.env` (`.env.example` documents them): `GUEST_ACCESS`, `DEPLOYMENT_MODE` (community/enterprise), `MAX_NODES` (thins out the results view), `DATABASE_URL`, `SESSION_SECRET`, `LOCAL_PERILAB_API_URL`, `SOLVER_BACKEND` (optional, default `local`) + `EXTERNAL_PERILAB_URL`, job limits (`MAX_CONCURRENT_LOCAL_JOBS`, `MAX_CONCURRENT_JOBS_PER_USER`), `OAUTH_*`, `LICENSE_*`, `SMTP_*`/`PUBLIC_URL` (mail via `mailer.py`: password reset, job notifications). Some settings (e.g. `EXTERNAL_PERILAB_URL`, job limits, guest access) can be overridden at runtime from the admin page (`admin_settings.py`, DB row wins over env).
+- `db/` — SQLAlchemy engine/session (`base.py`, `get_db` dependency) and ORM models (`models.py`: Organization, User, OAuthIdentity, ApiKey, AdminSetting, Team, TeamMembership, JobQueueEntry, ClusterProfile, ModelConfig, Material). Accounts (including guests), sharing and job submission require it.
 - `support/file_handler.py` — path handling: user data lives under `backend/app/simulations/<user.id>/<model>/<folder>` (mounted volume; `user` without a DB).
 - **Identity/auth** — `support/db_auth.resolve_user()` identifies the caller only from `X-Api-Key` (per-user keys, `api_keys.py`, managed via `routers/api_keys.py`) or `Authorization: Bearer` (session JWT, `local_auth.py`); `guest.user_folder()` gives the caller's folder (`simulations/<user.id>`, or `user` without a DB) and 401s without a login. `rbac.py` has ranked roles (admin > developer > member > viewer > guest; only developer/admin may create/edit/delete own models and save default configs, since models run server-side code and configs are shared; the editor offers saving built-in defaults only under `npm run dev`) and visibility-scoped queries (private/team/org/public); `entitlements.py` + `license_client.py` gate features by license (nothing is gated when no license server is configured); `seats.py` and `audit_log.py` round this out; `/usage` aggregates `JobQueueEntry` rows. `guest.py` holds guest restrictions/limits (guest access: anonymous visitors get a `guest` account via `POST /auth/guest`), `guest_sweeper.py` stops overdue guest jobs and deletes expired guests.
 - `ee/` — enterprise-only code under `LICENSE_EE.md` (not the Sustainable Use License): `oauth.py` (OIDC login router, gated by `require_feature("oauth_login")`), `oidc_client.py`, `external_identity.py`. Core code must not import from `ee/` except `main.py` mounting the router.
 - `support/writer/` — generates what the solver consumes: `model_writer.py` (input deck), `yaml_writer_perilab.py`.
 - `support/model/` (model API, shapes, YAML models, loader — see below) and `support/results/` (crack_analysis, summary).
 
-**Job execution** (`routers/jobs.py`): `support/solver_backend.py` submits to a PeriLab HTTP API via `support/perilab_api_client.py`. `SOLVER_BACKEND=local` = the bundled `perihub_perilab` container sharing the simulations volume (files read directly); `external` = a customer-hosted PeriLab API (files uploaded/downloaded through it). Capacity and per-user caps are checked up front (`job_concurrency.py`, 429 if exceeded — there is no queue), and each submission is recorded as a `JobQueueEntry` holding `perilab_job_id` (`job_queue.py`), so **local submission requires `DATABASE_URL`**. Logs/status are fetched from the PeriLab API. There is no HPC/cluster (SFTP/sbatch) path anymore. Every submitted deck passes `support/deck_guard.py`, which refuses deck strings PeriLab would `eval` as Julia (BC `Value`, compute `Equation`, node sets, ...) — without it any account, guests included, gets code execution in the solver container, so don't bypass it when adding deck fields.
+**Job execution** (`routers/jobs.py`): `support/solver_backend.py` submits to a PeriLab HTTP API via `support/perilab_api_client.py`. `SOLVER_BACKEND=local` = the bundled `perihub_perilab` container sharing the simulations volume (files read directly); `external` = a customer-hosted PeriLab API (files uploaded/downloaded through it). Capacity and per-user caps are checked up front (`job_concurrency.py`, 429 if exceeded — there is no queue), and each submission is recorded as a `JobQueueEntry` holding `perilab_job_id` (`job_queue.py`), so **submission requires a database** (not an empty `DATABASE_URL`). Logs/status are fetched from the PeriLab API. There is no HPC/cluster (SFTP/sbatch) path anymore. Every submitted deck passes `support/deck_guard.py`, which refuses deck strings PeriLab would `eval` as Julia (BC `Value`, compute `Equation`, node sets, ...) — without it any account, guests included, gets code execution in the solver container, so don't bypass it when adding deck fields.
 
 **Model generator pattern** — this is the core extensibility mechanism (reference: `docs/OwnModels.md`):
 

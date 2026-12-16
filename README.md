@@ -21,7 +21,7 @@ model in the browser, PeriHub generates the mesh and input deck, and the simulat
 - **Run simulations** on the bundled PeriLab container or on an external PeriLab server, and follow progress and
   logs while they run.
 - **Analyse results** in a 3D viewer, as plots, and with crack analysis.
-- **Work in teams:** user accounts, projects, and shared models and materials.
+- **Work in teams:** user accounts, teams, and shared models and materials.
 - **Login with your organisation** via OAuth2/OIDC (Keycloak, Entra ID, …), configurable with a few environment
   variables (`OAUTH_DISCOVERY_URL`, `OAUTH_CLIENT_ID`, …). See [`.env.example`](.env.example).
 - **Automate** through the REST API. The interactive API docs are at `/docs` on the backend.
@@ -33,16 +33,18 @@ You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
 ```bash
 git clone https://github.com/PeriHub/PeriHub.git
 cd PeriHub
-cp .env.example .env
-docker compose up
+cp .env.example .env   # then fill in SESSION_SECRET
+docker compose up -d
 ```
 
-Then open http://localhost:8080.
+Then open http://localhost:8080 and create an account. The first account becomes the administrator.
+[Getting Started](docs/GettingStarted.md) has the details and help if something doesn't work.
 
-All settings live in `.env`. [`.env.example`](.env.example) documents them. The ones you are most likely to change:
-`GUEST_ACCESS` (let visitors use PeriHub without an account), `DEPLOYMENT_MODE` (community or enterprise), `DATABASE_URL`, and `SOLVER_BACKEND`. Set
-`SOLVER_BACKEND=external` together with `EXTERNAL_PERILAB_URL` to run simulations on your own PeriLab server
-instead of the bundled container.
+PeriHub stores its data in a SQLite file, which is fine for small teams. With many users, use Postgres: see
+[Small team or many users?](docs/GettingStarted.md#small-team-or-many-users)
+
+All other settings in `.env` are optional; [`.env.example`](.env.example) explains them. For example, `GUEST_ACCESS`
+lets visitors use PeriHub without an account, and `EXTERNAL_PERILAB_URL` adds your own PeriLab server.
 
 ## Documentation
 
@@ -52,20 +54,16 @@ instead of the bundled container.
 ## Development
 
 PeriHub has a FastAPI backend (`backend/`) and a SvelteKit frontend (repository root). For development, run both
-locally and use Docker only for the database and the solver.
+locally and use Docker only for the solver.
 
 Requirements: Python 3.11, Node.js (LTS, for example via [nvm](https://github.com/nvm-sh/nvm)) and Docker.
 
-1. Start the database and the solver:
+1. Create `.env` as in the quick start.
+
+2. Start the solver:
 
    ```bash
-   docker compose up perihub_db perilab -d
-   ```
-
-2. In `.env`, point the backend at the database:
-
-   ```bash
-   DATABASE_URL=postgresql+psycopg://perihub:perihub@localhost:5432/perihub
+   docker compose up perilab -d
    ```
 
 3. Install the backend and create the database schema:
@@ -73,7 +71,7 @@ Requirements: Python 3.11, Node.js (LTS, for example via [nvm](https://github.co
    ```bash
    pip install "fastapi[standard]"
    pip install -r backend/requirements.txt -r backend/requirements-dev.txt
-   cd backend && alembic upgrade head
+   (cd backend && alembic upgrade head)
    ```
 
 4. Start the backend. It runs at http://localhost:8000, with API docs at http://localhost:8000/docs:
@@ -82,9 +80,9 @@ Requirements: Python 3.11, Node.js (LTS, for example via [nvm](https://github.co
    backend/dev.sh
    ```
 
-   It reloads on code changes. Outside Docker, `DATABASE_URL` must point at `localhost:5432` instead of `perihub_db`.
+   It reloads on code changes.
 
-5. Start the frontend. It runs at http://localhost:9000 and forwards `/api` to the backend:
+5. Start the frontend. It runs at http://localhost:9000 and expects the backend on port 8000:
 
    ```bash
    npm install

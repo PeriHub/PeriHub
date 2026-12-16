@@ -6,89 +6,103 @@ nav_order: 2
 
 # Getting Started with PeriHub
 
-There are two ways to use PeriHub: **run it yourself** on your computer with
-Docker, or use a **hosted** version if one is available to you. This guide
-covers installing and running it yourself.
+This guide installs PeriHub on your own computer or server. If your organization
+already hosts PeriHub, open its address in a browser, log in and continue with
+**[First Simulation](/FirstSimulation.html)**.
 
-## Before you start
+You need [Git](https://git-scm.com/downloads) and
+[Docker Desktop](https://www.docker.com/products/docker-desktop/) (on Linux, Docker
+Engine with Docker Compose is enough). Make sure Docker is running.
 
-PeriHub is a set of services that run together. The easiest way to run them is
-[Docker Compose](https://docs.docker.com/compose/). Install
-[Docker Desktop](https://www.docker.com/products/docker-desktop/) first and make
-sure the Docker engine is running (its menu-bar / tray icon should show as
-running) before continuing.
+## 1. Download PeriHub
 
-## Clone the repository
-
-```
+```bash
 git clone https://github.com/PeriHub/PeriHub.git
-```
-
-```
 cd PeriHub
-```
-
-## Configure
-
-PeriHub reads a `.env` file for its settings. One is included in the repository —
-copy it and leave the defaults as they are for a first run:
-
-```
 cp .env.example .env
 ```
 
-The most useful setting to know about is `MAX_NODES`, which limits the size of a
-simulation to protect your computer. If you have a powerful machine you can raise
-it; for a first test, leave it as is.
+## 2. Set a secret
 
-## Run
+Open `.env` in a text editor and fill in a long random value at the top. PeriHub
+uses it to sign logins. You can create one with `openssl rand -hex 32`.
 
-```
-docker compose up
-```
-
-This builds and starts all the services. It can take a few minutes the first time
-because it downloads the required images. Once it reports that the services are
-running, open
-
-[http://localhost:8080](http://localhost:8080)
-
-in your browser.
-
-If you want to actually **submit simulations** to run (not just build and view
-models), you also need the solver container started:
-
-```
-docker compose up perilab -d
+```bash
+SESSION_SECRET=
 ```
 
-You will usually be greeted by a short interactive tour the first time you open
-the app. Walk through it — it points out the three main areas of the interface.
-You can open it again any time from the **Help** button in the header.
+Everything else in the file is optional. If many people will use this PeriHub, read
+**[Small team or many users?](#small-team-or-many-users)** before you start it.
 
-## Stop
+## 3. Start PeriHub
 
-When you are done, stop the services to free up memory and CPU:
-
+```bash
+docker compose up -d
 ```
+
+The first start takes several minutes, because the images are downloaded and built.
+Then open [http://localhost:8080](http://localhost:8080) and create an account. The
+first account becomes the administrator.
+
+A short tour shows you around the first time you open the editor. The **?** button in
+the header starts it again. Now run your **[First Simulation](/FirstSimulation.html)**.
+
+## Stop and update
+
+Stop PeriHub with the command below. Your models, results and accounts are kept.
+
+```bash
 docker compose down
 ```
 
-## Updating
+To update to the latest version:
 
-PeriHub is updated frequently. To pull the latest version, re-run the steps:
-
-```
+```bash
 git pull
-docker compose up --build
+docker compose pull --ignore-buildable
+docker compose up -d --build
 ```
 
-## Using a hosted version
+## Small team or many users?
 
-Some organizations run their own hosted copy of PeriHub so that many users share
-one installation and its compute resources. If you are given a hosted URL, simply
-open it in a browser — no installation is required. Log in with the account your
-organization gave you, and skip straight to **[First Simulation](/FirstSimulation.html)**.
+PeriHub keeps accounts, shared models and the job list in a single SQLite file. That
+needs no setup and is fine for yourself or a small team.
+
+If many people work with PeriHub at the same time, use the Postgres database instead.
+Set these lines in `.env`, with the same password in both places (letters and digits
+only):
+
+```bash
+COMPOSE_PROFILES=postgres
+POSTGRES_PASSWORD=CHANGE_ME
+DATABASE_URL=postgresql+psycopg://perihub:CHANGE_ME@perihub_db:5432/perihub
+```
+
+Decide before the first start: PeriHub doesn't move existing accounts from one
+database to the other.
+
+## Back up
+
+Simulations and own models are in the folders `backend/app/simulations` and
+`backend/app/own_models`. Copy the SQLite database to `perihub-backup.db` with:
+
+```bash
+docker compose exec perihub_backend python -c "import sqlite3; sqlite3.connect('data/perihub.db').backup(sqlite3.connect('data/backup.db'))"
+docker compose cp perihub_backend:/app/data/backup.db perihub-backup.db
+```
+
+With Postgres, use `docker compose exec perihub_db pg_dump -U perihub perihub > perihub-backup.sql`.
+
+## If something doesn't work
+
+- **`Set SESSION_SECRET in .env`**: the value from step 2 is still empty.
+- **`port is already allocated`**: another program uses one of the ports 8080, 8000
+  or 3000 (with Postgres also 5432). Stop it and start PeriHub again.
+- **`password authentication failed`** in the backend log: Postgres keeps the
+  password it was first started with. Put that one back into `.env`.
+- **Anything else**: `docker compose ps` shows which service isn't running, and
+  `docker compose logs perihub_backend` shows why. You can also
+  [ask on GitHub](https://github.com/PeriHub/PeriHub/discussions).
 
 ## Contact
 

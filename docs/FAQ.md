@@ -55,14 +55,13 @@ license change remain Apache-2.0. See the
 ### How do I install and run it myself?
 
 Use Docker Compose. See **[Getting Started](/GettingStarted.html)** for the
-full step-by-step, including how to start the solver so you can submit jobs.
+full step-by-step.
 
 ### How large a simulation can I run?
 
 Performance depends on your hardware and on how large or fine-grained your model
-is. The built-in models are good starting points; the built-in tour explains how
-the three panels (Setup, Results, Input/Log) fit together and how to get the most
-out of them. See **[Getting Started](/GettingStarted.html)** for how to launch it.
+is. The built-in models are good starting points: start coarse and refine once the
+results look right.
 
 ### Can I use my own models?
 

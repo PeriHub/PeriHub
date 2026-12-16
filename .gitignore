@@ -156,3 +156,5 @@ _site/
 
 # Backend runtime state (audit log, license cache)
 backend/app/logs/
+# SQLite database
+backend/app/data/

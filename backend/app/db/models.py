@@ -28,6 +28,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    TypeDecorator,
     UniqueConstraint,
     false,
     true,
@@ -45,6 +46,16 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class UtcDateTime(TypeDecorator):
+    """SQLite forgets the time zone; without it the browser would show UTC times as local ones."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_result_value(self, value: datetime | None, dialect) -> datetime | None:
+        return value.replace(tzinfo=timezone.utc) if value is not None and value.tzinfo is None else value
+
+
 class Organization(Base):
     """A tenant. Community deployments get exactly one implicit org; every
     row still gets an org_id so the schema doesn't need to change to go
@@ -60,7 +71,7 @@ class Organization(Base):
     # need a synchronous license-server round trip - refreshed alongside
     # the normal license_client cache cycle (Phase 1 wiring).
     licensed_seats: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow)
 
     users: Mapped[list["User"]] = relationship(back_populates="organization")
 
@@ -93,8 +104,8 @@ class User(Base):
     # Account setting: email when one of their runs ends (support/job_notifications.py).
     notify_job_emails: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
-    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
     organization: Mapped["Organization | None"] = relationship(back_populates="users")
     oauth_identities: Mapped[list["OAuthIdentity"]] = relationship(back_populates="user", cascade="all, delete-orphan")
@@ -114,9 +125,9 @@ class ApiKey(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     prefix: Mapped[str] = mapped_column(String(12), nullable=False)
     key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
-    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
 
 
 class OAuthIdentity(Base):
@@ -140,7 +151,7 @@ class OAuthIdentity(Base):
     # `sub` claim / preferred_username from the external token.
     provider_subject: Mapped[str] = mapped_column(String(255), nullable=False)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow)
 
     user: Mapped["User"] = relationship(back_populates="oauth_identities")
 
@@ -162,7 +173,7 @@ class AdminSetting(Base):
     org_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True)
     key: Mapped[str] = mapped_column(String(255), nullable=False)
     value: Mapped[dict] = mapped_column(JSON, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow, onupdate=_utcnow)
 
     def __repr__(self) -> str:
         return f"<AdminSetting {self.key}={self.value!r} org={self.org_id}>"
@@ -188,7 +199,7 @@ class Team(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     org_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow)
 
     def __repr__(self) -> str:
         return f"<Team {self.name}>"
@@ -201,7 +212,7 @@ class TeamMembership(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
     team_id: Mapped[str] = mapped_column(ForeignKey("teams.id"), nullable=False)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow)
 
 
 # Queue states for JobQueueEntry.status. "queued" -> "running" -> "done" is
@@ -269,9 +280,9 @@ class JobQueueEntry(Base):
     # PeriLabSolverBackend.submit.
     job_ids: Mapped[str] = mapped_column(Text, nullable=False, default="-1", server_default="-1")
 
-    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    submitted_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     error: Mapped[str | None] = mapped_column(String(1000), nullable=True)
 
     def __repr__(self) -> str:
@@ -331,8 +342,8 @@ class ModelConfig(Base):
     # migration each time a new one shows up.
     tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow, onupdate=_utcnow)
 
     def __repr__(self) -> str:
         return f"<ModelConfig {self.name} ({self.visibility})>"
@@ -362,8 +373,8 @@ class Material(Base):
     source: Mapped[str | None] = mapped_column(String(255), nullable=True)  # e.g. "user" | "PeriHub built-in" | DOI
     tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=_utcnow, onupdate=_utcnow)
 
     def __repr__(self) -> str:
         return f"<Material {self.name} ({self.visibility})>"

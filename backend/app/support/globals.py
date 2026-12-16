@@ -16,11 +16,13 @@ guest_access = os.getenv("GUEST_ACCESS") == "True"
 max_nodes = int(os.getenv("MAX_NODES", default="50000"))
 
 # --- Multi-user database (Phase 0) -------------------------------------------
-# Postgres connection for accounts, org settings, and (Phase 1) shared model
-# configs/materials. e.g. postgresql+psycopg://user:pass@host:5432/perihub
-# Left empty, local model generation still works (no accounts); community/enterprise
-# deployments should always set this. See db/base.py.
-database_url = os.getenv("DATABASE_URL", default="")
+# Accounts, org settings, jobs and (Phase 1) shared model configs/materials. A SQLite file by default, which is fine
+# for small teams; with many users set e.g. postgresql+psycopg://user:pass@host:5432/perihub. Set but empty
+# (DATABASE_URL=): no accounts, only local model generation. See db/base.py.
+_data_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data"))
+database_url = os.getenv("DATABASE_URL", default=f"sqlite:///{os.path.join(_data_dir, 'perihub.db')}")
+if "DATABASE_URL" not in os.environ:
+    os.makedirs(_data_dir, exist_ok=True)
 
 # Signing secret for local-auth session JWTs (support/local_auth.py). Must be
 # set to a long random value for local email/password login to work - there

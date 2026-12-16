@@ -1,11 +1,13 @@
 services:
+  # Optional: PeriHub uses a SQLite file unless DATABASE_URL points here (see "Many users" in .env.example).
   perihub_db:
+    profiles: [postgres]
     image: postgres:16-alpine
     container_name: perihub_db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER-perihub}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (must match DATABASE_URL)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD-}
       POSTGRES_DB: ${POSTGRES_DB-perihub}
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
@@ -24,12 +26,17 @@ services:
     container_name: perihub_backend
     env_file:
       - .env
+    environment:
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      LOCAL_PERILAB_API_URL: ${LOCAL_PERILAB_API_URL:-http://perilab:3000}
     depends_on:
       perihub_db:
         condition: service_healthy
+        required: false
     volumes:
       - ${VOLUME-./backend/app/simulations}:/app/simulations
       - ${OWN_MODELS-./backend/app/own_models}:/app/own_models
+      - perihub_data:/app/data
     ports:
       - 8000:8000
 
@@ -59,4 +66,5 @@ services:
       - 127.0.0.1:3000:3000
 
 volumes:
+  perihub_data:
   perihub_db_data:

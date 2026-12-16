@@ -36,11 +36,11 @@ All notable changes to this project will be documented in this file.
 
 **Accounts and platform**
 
-- Postgres database with Alembic migrations
+- Database with Alembic migrations: a SQLite file by default, Postgres for many users
 - Local accounts (email/password, password reset), guest access, self-service API keys
 - OAuth2/OIDC login for any IdP (enterprise)
 - Admin page: users, jobs, settings, audit log
-- Teams, projects and visibility levels (private/team/org/public), roles (admin, developer, member, viewer, guest)
+- Teams and visibility levels (private/team/org/public), roles (admin, developer, member, viewer, guest)
 - SMTP mails for password reset and job notifications
 - License server integration and usage overview
 
