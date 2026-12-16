@@ -13,6 +13,7 @@
   import ExpansionComp from '$lib/components/ExpansionComp.svelte';
   import ViewComp from '$lib/components/ViewComp.svelte';
   import TextComp from '$lib/components/TextComp.svelte';
+  import Tour from '$lib/components/Tour.svelte';
   import ViewActions from '$lib/components/actions/ViewActions.svelte';
   import FocusBar from '$lib/components/layout/FocusBar.svelte';
   import ModelActions from '$lib/components/actions/ModelActions.svelte';
@@ -158,6 +159,13 @@
   $effect(() => {
     if (viewStore.resultsProbe) textCollapsed = false;
   });
+
+  // The tour opens what it points at.
+  function reveal(area: 'setup' | 'results' | 'input') {
+    mobileTab = area;
+    if (area === 'setup') setupCollapsed = false;
+    if (area === 'input') textCollapsed = false;
+  }
 
   // On mobile, Generate/Run switch viewStore.viewId to show their output -
   // follow it to the Results tab, otherwise the user never sees it.
@@ -348,18 +356,20 @@
       <div class="min-h-0 flex-1 overflow-hidden">
         <Tabs.Content value="setup" class="flex h-full flex-col overflow-hidden p-2">
           {@render setup()}
-          <div class="min-h-0 flex-1 overflow-y-auto">
+          <div id="ExpansionComp" class="min-h-0 flex-1 overflow-y-auto">
             {#key focus.id}<ExpansionComp scrollable={false} />{/key}
           </div>
         </Tabs.Content>
         <Tabs.Content value="results" class="flex h-full flex-col overflow-hidden p-2">
-          <ViewActions />
-          <div class="min-h-0 flex-1 overflow-hidden"><ViewComp /></div>
+          <div id="ViewActions"><ViewActions /></div>
+          <div id="ViewComp" class="min-h-0 flex-1 overflow-hidden"><ViewComp /></div>
         </Tabs.Content>
         <Tabs.Content value="input" class="flex h-full flex-col overflow-hidden p-2">
-          <div class="min-h-0 flex-1 overflow-hidden"><TextComp /></div>
+          <div id="TextComp" class="min-h-0 flex-1 overflow-hidden"><TextComp /></div>
         </Tabs.Content>
       </div>
     </Tabs.Root>
   </div>
 {/if}
+
+<Tour {reveal} docked={!isDesktop} />

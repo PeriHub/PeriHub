@@ -4,7 +4,7 @@ import defaultModel from '../../backend/app/assets/default_model.json' with { ty
 // No backend in e2e: pretend guest access is on so initAuth() gets a session instead of
 // redirecting to /auth/login. /auth/me answers as a member so the full nav (incl. Models) shows.
 test.beforeEach(async ({ page }) => {
-  // The editor auto-launches its driver.js tour on a first visit; its overlay would swallow clicks.
+  // The editor auto-launches its tour on a first visit; its overlay would swallow clicks.
   await page.addInitScript(() => localStorage.setItem('periHubTourSeen', 'true'));
   // No backend: answer what isn't mocked below right away instead of leaving requests hanging.
   await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: { detail: 'e2e' } }));
@@ -245,4 +245,59 @@ test('clicking a job opens it, asking before it replaces an edited model', async
   await job.click();
   await expect(page.getByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true');
   expect(asked).toBe(false);
+});
+
+// The header button is on every page; each step needs its area on screen, whatever the layout or collapsed panels.
+for (const [layout, width] of [
+  ['desktop', 1280],
+  ['mobile', 390]
+] as const) {
+  test(`the tour shows every step on ${layout}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(() => {
+      localStorage.setItem('periHubSetupCollapsed', 'true');
+      localStorage.setItem('periHubTextCollapsed', 'true');
+    });
+    await page.goto('/tools');
+    await page.getByRole('button', { name: 'Take the tour' }).click();
+    await expect(page).toHaveURL(/\/perihub$/);
+    const tour = page.getByRole('dialog');
+    const areas = [
+      'FocusBar',
+      'ExpansionComp',
+      'ModelActions',
+      'ViewActions',
+      'ViewComp',
+      'TextComp'
+    ];
+    for (const [i, id] of areas.entries()) {
+      await expect(tour.getByText(`Step ${i + 1} of ${areas.length}`)).toBeVisible();
+      await expect(page.locator(`#${id}`)).toBeInViewport();
+      await expect(tour).toBeInViewport({ ratio: 1 });
+      await tour.getByRole('button', { name: /^(Next|Done)$/ }).click();
+    }
+    await expect(tour).toHaveCount(0);
+    await expect(page.getByTestId('tour-spotlight')).toHaveCount(0);
+  });
+}
+
+test('the tour opens by itself on a first visit, and Escape or Skip closes it', async ({
+  page
+}) => {
+  // Runs after the one in beforeEach, on every load: only forget the tour the first time.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('visited')) localStorage.removeItem('periHubTourSeen');
+    sessionStorage.setItem('visited', 'true');
+  });
+  await page.goto('/perihub');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByTestId('tour-spotlight')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('tour-spotlight')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Take the tour' }).click();
+  await page.getByRole('button', { name: 'Skip tour' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('tour-spotlight')).toHaveCount(0);
 });

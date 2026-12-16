@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { page } from '$app/state';
+  import { goto } from '$app/navigation';
   import { DropdownMenu } from 'bits-ui';
   import Button from '$lib/components/ui/Button.svelte';
   import {
@@ -82,8 +83,10 @@
     }
   }
 
-  function takeTour() {
-    bus.emit('showTutorial' as never);
+  // The tour is part of the editor, so open that first.
+  async function takeTour() {
+    if (page.url.pathname !== '/perihub') await goto('/perihub');
+    bus.emit('showTutorial');
   }
 
   const iconButtonClass =

@@ -28,7 +28,7 @@
           <Tabs.Trigger value="results" class={tabClass}>{panel.label}</Tabs.Trigger>
         {/if}
       </Tabs.List>
-      <div id="TextActions"><TextActions /></div>
+      <TextActions />
     </div>
 
     <div class="flex-1 overflow-auto">
