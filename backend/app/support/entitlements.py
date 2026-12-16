@@ -19,7 +19,6 @@ from fastapi import HTTPException, status
 from .globals import license_server_url
 from .license_client import get_status
 
-
 STRICT_FEATURES = {"additive"}
 
 

@@ -25,12 +25,12 @@ from sqlalchemy.orm import Session
 from ..db.base import get_db
 from ..db.models import Organization
 from ..support.entitlements import require_feature
-from .external_identity import get_or_create_external_user
 from ..support.globals import log, oauth_email_claims, oauth_name_claims, oauth_picture_claims, oauth_trust_email
 from ..support.license_client import get_status
 from ..support.local_auth import create_session_token
-from .oidc_client import build_authorization_url, exchange_code_for_userinfo
 from ..support.rbac import ensure_first_admin
+from .external_identity import get_or_create_external_user
+from .oidc_client import build_authorization_url, exchange_code_for_userinfo
 
 router = APIRouter(prefix="/oauth", tags=["Auth Methods"])
 
