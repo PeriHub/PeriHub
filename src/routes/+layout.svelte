@@ -41,15 +41,17 @@
   afterNavigate(({ to }) => guard(to?.url.pathname ?? ''));
 
   onMount(() => {
+    // Not waiting for the backend: the theme must not change once it answers.
+    defaultStore.initialiseStore();
+    document.documentElement.classList.toggle('dark', defaultStore.darkMode);
+
     (async () => {
       // Populate publicConfig (guest access/oauth flags) before anything
       // that reads it - initAuth() below decides its whole flow from
       // publicConfig.guestAccess and publicConfig.oauthEnabled.
       await loadPublicConfig();
 
-      defaultStore.initialiseStore();
       modelStore.initialiseStore();
-      document.documentElement.classList.toggle('dark', defaultStore.darkMode);
 
       if (!skipsOwnInitAuth) {
         await initAuth();

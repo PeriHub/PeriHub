@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import defaultModel from '../../backend/app/assets/default_model.json' with { type: 'json' };
 
 // No backend in e2e: pretend guest access is on so initAuth() gets a session instead of
 // redirecting to /auth/login. /auth/me answers as a member so the full nav (incl. Models) shows.
@@ -163,4 +164,37 @@ test('a missing required value is marked and counted', async ({ page }) => {
   await page.getByLabel('Density of Part').fill('');
   await page.getByLabel('Density of Part').blur();
   await expect(page.getByText(/1 missing/)).toBeVisible();
+});
+
+test('a saved model and dark mode load without rebuilding the page or a light flash', async ({
+  page
+}) => {
+  const errors: string[] = [];
+  page.on('console', (m) => /hydrat/i.test(m.text()) && errors.push(m.text()));
+  // The saved model must differ from the default one, which is what a server-rendered page would show.
+  const saved = { ...defaultModel, computes: [], outputs: defaultModel.outputs.slice(0, 1) };
+  await page.addInitScript((model) => {
+    localStorage.setItem('darkMode', 'true');
+    localStorage.setItem('modelData', model);
+  }, JSON.stringify(saved));
+  let answerConfig = () => {};
+  const configHeld = new Promise<void>((resolve) => (answerConfig = resolve));
+  await page.route('**/api/config/public', async (route) => {
+    await configHeld;
+    await route.fulfill({
+      json: {
+        deployment_mode: 'community',
+        guest_access: true,
+        guest_limits: null,
+        oauth_enabled: false
+      }
+    });
+  });
+  await page.goto('/perihub');
+  // Dark before the backend has answered anything.
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible();
+  answerConfig();
+  await expect(page.getByRole('group', { name: 'Level of detail' })).toBeVisible();
+  expect(errors).toEqual([]);
 });
