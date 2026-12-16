@@ -62,6 +62,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+      # Docker Hub rejects the runner's built-in login, which fails every pull; public images need none.
+      - name: Drop the runner's Docker Hub login
+        run: docker logout
       - uses: docker/setup-buildx-action@v4
       # Layers cached in the GitHub Actions cache; `publish` reuses the same scope.
       - name: Build Docker image
