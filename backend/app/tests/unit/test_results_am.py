@@ -19,6 +19,7 @@ def fake_step(step):
         "Temperature": np.array([10.0, 20.0, 30.0, 40.0]) + step,
         "Displacementsx": np.array([3.0, 0, 0, 0]) * (step + 1),
         "Displacementsy": np.array([4.0, 0, 0, 0]) * (step + 1),
+        "Displacementsz": np.array([12.0, 0, 0, 0]) * (step + 1),
     }
     return POINTS, point_data, None, None, None, None, 0.5 * step
 
@@ -65,7 +66,7 @@ def test_range_no_match_404(exodus):
 
 def write_exodus(path):
     """fake_step's data as a real Exodus file: get_node_history reads netCDF directly, not through exodusreader."""
-    names = ["Layer", "Temperature", "Displacementsx", "Displacementsy"]
+    names = ["Layer", "Temperature", "Displacementsx", "Displacementsy", "Displacementsz"]
     with netCDF4.Dataset(path, "w") as nc:
         nc.createDimension("num_nodes", len(POINTS))
         nc.createDimension("time_step", None)
@@ -76,7 +77,9 @@ def write_exodus(path):
         time = nc.createVariable("time_whole", "f8", ("time_step",))
         name_var = nc.createVariable("name_nod_var", "S1", ("num_nod_var", "len_name"))
         name_var[:] = netCDF4.stringtochar(np.array(names, dtype="S33"))
-        values = [nc.createVariable(f"vals_nod_var{i + 1}", "f8", ("time_step", "num_nodes")) for i in range(4)]
+        values = [
+            nc.createVariable(f"vals_nod_var{i + 1}", "f8", ("time_step", "num_nodes")) for i in range(len(names))
+        ]
         for step in range(N_STEPS + 1):
             _, data, *_, t = fake_step(step)
             time[step] = t
@@ -97,4 +100,24 @@ def test_node_history_vector_magnitude(exodus, tmp_path):
     write_exodus(tmp_path / "M_Output1.e")
     h = results.get_node_history(model_name="M", variable="Displacements", x=0, y=0, z=0)
     assert h.node == 0
-    assert h.values == [5.0, 10.0, 15.0]
+    assert h.values == [13.0, 26.0, 39.0]
+
+
+def test_magnitude_includes_z(exodus):
+    _, _, values = decode(results.get_data(model_name="M", variable="Displacements", step=0, displ_factor=0).body)
+    assert values.tolist() == [13, 0, 0, 0]
+
+
+def test_vectors_are_detected_from_their_components(exodus, monkeypatch):
+    def with_velocity(_file, step):
+        points, data, *rest = fake_step(step)
+        data |= {"Velocityx": np.full(4, 3.0), "Velocityy": np.full(4, 4.0)}
+        return (points, data, *rest)
+
+    monkeypatch.setattr(results.exodusreader, "read_timestep", with_velocity)
+    frame = dict(model_name="M", variable="Velocity", step=0, displ_factor=0)
+    header, _, values = decode(results.get_data(**frame).body)
+    assert header["vectors"] == ["Displacements", "Velocity"]
+    assert values.tolist() == [5, 5, 5, 5]
+    _, _, values = decode(results.get_data(**frame, axis="Y").body)
+    assert values.tolist() == [4, 4, 4, 4]

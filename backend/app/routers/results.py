@@ -296,9 +296,9 @@ def displaced_points(points, point_data, displ_factor):
 
 
 def point_values(variable, magnitude, point_data, count):
-    """Values of `variable` per point; `magnitude` combines its x and y components. Zero where it's missing."""
+    """Values of `variable` per point; `magnitude` is the length of its x, y(, z) vector. Zero where it's missing."""
     if magnitude:
-        return np.hypot(point_data[variable + "x"], point_data[variable + "y"])
+        return np.linalg.norm([point_data[variable + a] for a in "xyz" if variable + a in point_data], axis=0)
     return point_data.get(variable, np.zeros(count))
 
 
@@ -369,16 +369,9 @@ def get_data(
         log.warning(f"Variable {variable} not found, using first available: {variable_list[0]}")
         variable = variable_list[0]
 
-    use_multi_data = variable in [
-        "Displacements",
-        "Forces",
-        "Strainx",
-        "Strainy",
-        "Strainz",
-        "Cauchy Stressx",
-        "Cauchy Stressy",
-        "Cauchy Stressz",
-    ]
+    # Vectors are written as one variable per component; only for these does `axis` mean anything.
+    vectors = [v for v in variable_list if v not in point_data and f"{v}x" in point_data and f"{v}y" in point_data]
+    use_multi_data = variable in vectors
     if use_multi_data and axis in ("X", "Y", "Z"):
         variable += axis.lower()
 
@@ -419,6 +412,7 @@ def get_data(
     )
     header = {
         "variables": variable_list,
+        "vectors": vectors,
         "number_of_steps": number_of_steps,
         "min_value": float(min_cell_value),
         "max_value": float(max_cell_value),
@@ -477,7 +471,7 @@ def node_history(file: str, variable: str, xyz) -> NodeHistory:
             return np.asarray(values[:, node], dtype=float)
 
         if variable + "x" in names and variable + "y" in names:  # vectors as magnitude, like point_values
-            values = np.hypot(over_time(variable + "x"), over_time(variable + "y"))
+            values = np.linalg.norm([over_time(variable + a) for a in "xyz" if variable + a in names], axis=0)
         elif variable in names:
             values = over_time(variable)
         else:
