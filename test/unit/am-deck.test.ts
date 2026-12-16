@@ -6,7 +6,7 @@ import {
   applyRecommendation,
   changeProcess,
   HDT_FIELDS
-} from '../../src/lib/utils/am-deck';
+} from '../../src/lib/focus/ee/am/am-deck';
 import defaultModel from '../../backend/app/assets/default_model.json';
 
 const preset: LibraryItemOut = {

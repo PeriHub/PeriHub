@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { Dialog } from 'bits-ui';
-  import { Play, X, Download, Check, ImageIcon } from 'lucide-svelte';
+  import { Dialog, Popover } from 'bits-ui';
+  import { Play, X, Download, Check, ChevronDown, ImageIcon } from 'lucide-svelte';
   import { defaultStore } from '$lib/stores/default-store.svelte';
   import { authStore } from '$lib/stores/auth-store.svelte';
   import { modelStore } from '$lib/stores/model-store.svelte';
@@ -20,7 +20,7 @@
     type AnalysisInfo,
     type Valve
   } from '$lib/client';
-  import Button from '$lib/components/ui/Button.svelte';
+  import Button, { buttonVariants } from '$lib/components/ui/Button.svelte';
   import Select from '$lib/components/ui/Select.svelte';
   import Input from '$lib/components/ui/Input.svelte';
   import Label from '$lib/components/ui/Label.svelte';
@@ -64,6 +64,11 @@
       },
       { label: 'Results', state: state(hasResults && !jobActive, false), hint: '' }
     ];
+  });
+  // The first one still to do; Results once everything is done.
+  const currentStep = $derived.by(() => {
+    const active = steps.findIndex((s) => s.state === 'active');
+    return active < 0 ? steps.length - 1 : active;
   });
 
   // Run-on-server choice, only when an external PeriLab or cluster jobs are available (guests always run locally).
@@ -302,141 +307,161 @@
   onDestroy(() => timer && clearInterval(timer));
 </script>
 
-<!-- Where this model stands in configure → mesh → run → results, derived from
-     the same flags that gate the buttons below, so a disabled button is
-     explained by the step that isn't done yet. -->
-<ol
-  class="border-border text-muted-foreground flex items-center gap-2 overflow-x-auto border-b px-3 py-1.5 text-xs whitespace-nowrap"
-  aria-label="Simulation progress"
->
-  {#each steps as step, i (step.label)}
-    {#if step.label === 'Results' && runProgress}
-      <!-- The Run → Results connector doubles as the progress bar while running. -->
-      <li
-        aria-hidden="true"
-        class="bg-border h-1 w-24 shrink-0 overflow-hidden rounded-full sm:w-40"
+<div class="@container">
+  <div class="border-border bg-muted/30 flex flex-wrap items-center gap-1 border-b px-2 py-1">
+    {#if !jobActive}
+      <Button
+        size="sm"
+        onclick={checkEnergy}
+        disabled={submitLoading || !status.created || !status.meshfileExist}
+        title={!status.created
+          ? 'Generate the mesh first'
+          : !status.meshfileExist
+            ? 'Generate or upload a mesh first'
+            : 'Run simulation'}
       >
-        <div
-          class="bg-primary h-full rounded-full transition-[width] duration-500 ease-out"
-          style:width="{runProgress.percent}%"
-        ></div>
-      </li>
-    {:else if i > 0}
-      <li aria-hidden="true" class="bg-border h-px w-4 shrink-0 sm:w-8"></li>
-    {/if}
-    <li
-      class="flex items-center gap-1.5 {step.state === 'todo' ? '' : 'text-foreground font-medium'}"
-      aria-current={step.state === 'active' ? 'step' : undefined}
-    >
-      <span
-        class="flex h-4 w-4 items-center justify-center rounded-full border {step.state === 'done'
-          ? 'border-success bg-success text-white'
-          : step.state === 'active'
-            ? 'border-primary'
-            : 'border-border'}"
-      >
-        {#if step.state === 'done'}
-          <Check class="h-3 w-3" />
-        {:else if step.state === 'active'}
-          <span class="bg-primary h-1.5 w-1.5 rounded-full motion-safe:animate-pulse"></span>
-        {/if}
-      </span>
-      {step.label}
-      {#if step.state === 'active' && step.hint}
-        <span class="text-muted-foreground font-normal">· {step.hint}</span>
+        <Play class="h-4 w-4" />
+        Run simulation
+      </Button>
+      {#if showSolver}
+        <Select
+          class="h-8 w-auto text-xs"
+          bind:value={solver}
+          aria-label="PeriLab server"
+          title="Where the job runs"
+        >
+          <option value="local">Local PeriLab</option>
+          {#if publicConfig.externalSolver}
+            <option value="external">External PeriLab</option>
+          {/if}
+          {#if publicConfig.clusterSolver}
+            <option value="cluster">Cluster (Slurm)</option>
+          {/if}
+        </Select>
       {/if}
-    </li>
-  {/each}
-</ol>
-
-<div class="border-border bg-muted/30 flex flex-wrap items-center gap-1 border-b px-2 py-1">
-  {#if !jobActive}
-    <Button
-      size="sm"
-      onclick={checkEnergy}
-      disabled={submitLoading || !status.created || !status.meshfileExist}
-      title={!status.created
-        ? 'Generate the mesh first'
-        : !status.meshfileExist
-          ? 'Generate or upload a mesh first'
-          : 'Run simulation'}
-    >
-      <Play class="h-4 w-4" />
-      Run simulation
-    </Button>
-    {#if showSolver}
-      <Select
-        class="h-8 w-auto text-xs"
-        bind:value={solver}
-        aria-label="PeriLab server"
-        title="Where the job runs"
-      >
-        <option value="local">Local PeriLab</option>
-        {#if publicConfig.externalSolver}
-          <option value="external">External PeriLab</option>
-        {/if}
-        {#if publicConfig.clusterSolver}
-          <option value="cluster">Cluster (Slurm)</option>
-        {/if}
-      </Select>
+      {#if !authStore.isGuest}
+        <Popover.Root>
+          <Popover.Trigger
+            class={buttonVariants({ variant: 'outline', size: 'sm' })}
+            title="Processes × threads"
+            aria-label="Processes and threads: {modelData.job.tasks} × {modelData.job.threads || 1}"
+          >
+            {modelData.job.tasks} × {modelData.job.threads || 1}
+            <ChevronDown class="h-3 w-3" />
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content
+              align="start"
+              sideOffset={4}
+              class="border-border bg-popover text-popover-foreground z-50 w-48 space-y-2 rounded-md border p-3 shadow-md"
+            >
+              <label class="flex items-center justify-between gap-2 text-xs" title="MPI processes">
+                Processes
+                <Input
+                  class="h-8 w-20 text-xs"
+                  type="number"
+                  min="1"
+                  step="1"
+                  bind:value={modelData.job.tasks}
+                />
+              </label>
+              <label
+                class="flex items-center justify-between gap-2 text-xs"
+                title="Julia threads per process"
+              >
+                Threads
+                <Input
+                  class="h-8 w-20 text-xs"
+                  type="number"
+                  min="1"
+                  step="1"
+                  bind:value={modelData.job.threads}
+                />
+              </label>
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+      {/if}
+    {:else}
+      <Button variant="outline" size="sm" onclick={cancelJob} disabled={submitLoading}>
+        <X class="h-4 w-4" />
+        Cancel job
+      </Button>
     {/if}
-    {#if !authStore.isGuest}
-      <label class="text-muted-foreground flex items-center gap-1 text-xs" title="MPI processes">
-        Processes
-        <Input
-          class="h-8 w-16 text-xs"
-          type="number"
-          min="1"
-          step="1"
-          bind:value={modelData.job.tasks}
-        />
-      </label>
-      <label
-        class="text-muted-foreground flex items-center gap-1 text-xs"
-        title="Julia threads per process"
-      >
-        Threads
-        <Input
-          class="h-8 w-16 text-xs"
-          type="number"
-          min="1"
-          step="1"
-          bind:value={modelData.job.threads}
-        />
-      </label>
-    {/if}
-  {:else}
-    <Button variant="outline" size="sm" onclick={cancelJob} disabled={submitLoading}>
-      <X class="h-4 w-4" />
-      Cancel job
-    </Button>
-  {/if}
 
-  <Button
-    variant="ghost"
-    size="icon"
-    onclick={() => (dialogDownload = true)}
-    disabled={resultsLoading || (!status.results && !status.csvResults)}
-    title="Download Results"
-  >
-    <Download class="h-4 w-4" />
-  </Button>
-
-  {#if analyses.length}
     <Button
       variant="ghost"
       size="icon"
-      onclick={openAnalysisDialog}
-      disabled={analysisLoading || !hasResults || authStore.isGuest}
-      title={authStore.isGuest
-        ? 'Log in for full access'
-        : !hasResults
-          ? 'Results not generated yet'
-          : 'Run an analysis'}
+      onclick={() => (dialogDownload = true)}
+      disabled={resultsLoading || (!status.results && !status.csvResults)}
+      title="Download Results"
     >
-      <ImageIcon class="h-4 w-4" />
+      <Download class="h-4 w-4" />
     </Button>
-  {/if}
+
+    {#if analyses.length}
+      <Button
+        variant="ghost"
+        size="icon"
+        onclick={openAnalysisDialog}
+        disabled={analysisLoading || !hasResults || authStore.isGuest}
+        title={authStore.isGuest
+          ? 'Log in for full access'
+          : !hasResults
+            ? 'Results not generated yet'
+            : 'Run an analysis'}
+      >
+        <ImageIcon class="h-4 w-4" />
+      </Button>
+    {/if}
+
+    <!-- Where this model stands in configure → mesh → run → results, derived from
+     the same flags that gate the buttons below, so a disabled button is
+     explained by the step that isn't done yet. In a narrow pane only the current step is shown. -->
+    <ol
+      class="text-muted-foreground ml-auto flex items-center gap-2 px-1 text-xs whitespace-nowrap"
+      aria-label="Simulation progress"
+    >
+      {#each steps as step, i (step.label)}
+        {#if step.label === 'Results' && runProgress}
+          <!-- The Run → Results connector doubles as the progress bar while running. -->
+          <li aria-hidden="true" class="bg-border h-1 w-24 shrink-0 overflow-hidden rounded-full">
+            <div
+              class="bg-primary h-full rounded-full transition-[width] duration-500 ease-out"
+              style:width="{runProgress.percent}%"
+            ></div>
+          </li>
+        {:else if i > 0}
+          <li aria-hidden="true" class="bg-border hidden h-px w-4 shrink-0 @4xl:block"></li>
+        {/if}
+        <li
+          class="items-center gap-1.5 {i === currentStep
+            ? 'flex'
+            : 'hidden @4xl:flex'} {step.state === 'todo' ? '' : 'text-foreground font-medium'}"
+          aria-current={step.state === 'active' ? 'step' : undefined}
+        >
+          <span
+            class="flex h-4 w-4 items-center justify-center rounded-full border {step.state ===
+            'done'
+              ? 'border-success bg-success text-white'
+              : step.state === 'active'
+                ? 'border-primary'
+                : 'border-border'}"
+          >
+            {#if step.state === 'done'}
+              <Check class="h-3 w-3" />
+            {:else if step.state === 'active'}
+              <span class="bg-primary h-1.5 w-1.5 rounded-full motion-safe:animate-pulse"></span>
+            {/if}
+          </span>
+          {step.label}
+          {#if step.state === 'active' && step.hint}
+            <span class="text-muted-foreground font-normal">· {step.hint}</span>
+          {/if}
+        </li>
+      {/each}
+    </ol>
+  </div>
 </div>
 
 <Dialog.Root bind:open={dialogEnergySavings}>

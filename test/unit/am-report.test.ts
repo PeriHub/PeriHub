@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AmReport } from '../../src/lib/client';
-import { layerSeries, reportSummary } from '../../src/lib/utils/am-report';
+import { layerSeries, reportSummary } from '../../src/lib/focus/ee/am/am-report';
 
 const report = (layers: AmReport['layers']): AmReport => ({
   layers,

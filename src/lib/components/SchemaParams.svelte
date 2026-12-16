@@ -6,6 +6,7 @@
   expansion renders itself are passed as `custom`.
 -->
 <script lang="ts">
+  import { getContext } from 'svelte';
   import { Trash2, TriangleAlert } from 'lucide-svelte';
   import {
     coerce,
@@ -19,6 +20,7 @@
     widgetOf,
     type SchemaProp
   } from '$lib/perilab/schema';
+  import { BASIC_PARAMS, hiddenParams } from '$lib/focus/level';
   import InfoTip from '$lib/components/ui/InfoTip.svelte';
   import Input from '$lib/components/ui/Input.svelte';
   import Select from '$lib/components/ui/Select.svelte';
@@ -46,6 +48,19 @@
   const inGroup = (key: string) => offered.groups.some((g) => g.keys.includes(key));
   const required = $derived(keys.filter((key) => offered.required.has(key) || inGroup(key)));
   const optional = $derived(keys.filter((key) => !offered.required.has(key) && !inGroup(key)));
+  // Basic level: unset optional keys wait behind "Show N more". A key shown once stays, so clearing it doesn't
+  // make its field disappear.
+  const basicParams = getContext<(() => readonly string[] | null) | undefined>(BASIC_PARAMS);
+  let showAll = $state(false);
+  const shown: Record<string, true> = {};
+  const hidden = $derived.by(() => {
+    const basic = basicParams?.();
+    if (!basic || showAll) return [];
+    const candidates = hiddenParams(optional, values, basic);
+    for (const key of optional) if (!candidates.includes(key)) shown[key] = true;
+    return candidates.filter((key) => !shown[key]);
+  });
+  const visible = $derived(optional.filter((key) => !hidden.includes(key)));
   // Set earlier but not offered by the current selection (other model/solver/Type, or dropped by PeriLab): still
   // written to the deck, so show it rather than let PeriLab warn about a key the user can't see.
   const leftovers = $derived(
@@ -150,11 +165,16 @@
     Give {groupLabel(group)}{group.max == null ? '' : ` (at most ${group.max})`}
   </p>
 {/each}
-{#if optional.length}
+{#if visible.length}
   <p class="text-muted-foreground pt-1 text-sm font-medium">Optional</p>
   <div class="flex flex-wrap items-start gap-3">
-    {#each optional as key (key)}{@render field(key, offered.props[key]!)}{/each}
+    {#each visible as key (key)}{@render field(key, offered.props[key]!)}{/each}
   </div>
+{/if}
+{#if hidden.length}
+  <Button variant="ghost" size="sm" onclick={() => (showAll = true)}>
+    Show {hidden.length} more
+  </Button>
 {/if}
 {#each leftovers as key (key)}
   <div class="text-muted-foreground flex items-center gap-2 pt-2 text-xs">

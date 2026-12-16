@@ -1,4 +1,4 @@
-import { getPerihubModelConfig, getPerihubModelParams } from '$lib/client';
+import { getPerihubModelConfig, getPerihubModelParams, listPerihubModels } from '$lib/client';
 import type { ModelData } from '$lib/client';
 import { modelStore } from '$lib/stores/model-store.svelte';
 import { notify } from './notify';
@@ -11,28 +11,38 @@ import { notify } from './notify';
  * the selected model, so both paths end up with the same, actually-correct
  * state instead of switching models only refreshing valves and silently
  * leaving the previous model's config in place until a manual reset.
+ * Only for predefined/own models: the backend has no config for an uploaded mesh's workspace (see isPredefined).
  */
 export function refreshModelFromBackend(modelFile: string) {
-  // An uploaded mesh's workspace (e.g. "AmPrint") isn't a model: the backend has no config or valves for it.
-  if (modelStore.modelData.model?.meshSource === 'upload') return;
-  // A response arriving after the page switched workspace (/perihub -> /am) belongs to the old one.
-  const workspace = modelStore.workspace;
+  // A response arriving after another model was selected or started belongs to the old one.
+  const stale = () => modelStore.selectedModel.file !== modelFile;
   getPerihubModelConfig({ modelName: modelFile })
     .then((response) => {
-      if (modelStore.workspace !== workspace) return;
+      if (stale()) return;
       const data = JSON.parse(JSON.stringify(response));
       modelStore.modelData = { ...modelStore.modelData, ...data } as ModelData;
+      modelStore.pristine = JSON.stringify(modelStore.modelData);
       modelStore.modelDataFile = modelFile;
     })
     .catch((error) => notify.apiError(error));
 
   getPerihubModelParams({ modelName: modelFile })
     .then((response) => {
-      if (modelStore.workspace !== workspace) return;
+      if (stale()) return;
       modelStore.modelParams = structuredClone(response);
       modelStore.modelParamsFile = modelFile;
     })
     .catch((error) => notify.apiError(error));
+}
+
+/** Whether the backend has a model of this name, as opposed to the workspace of an uploaded mesh. The mesh source
+ *  can't tell: G-code examples such as the default PeriHubLogo are predefined models with an uploaded mesh. */
+export async function isPredefined(modelFile: string): Promise<boolean> {
+  try {
+    return (await listPerihubModels()).some((m) => m.file === modelFile);
+  } catch {
+    return false;
+  }
 }
 
 /**

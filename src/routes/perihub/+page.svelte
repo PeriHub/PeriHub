@@ -1,13 +1,32 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import WorkspaceShell from '$lib/components/layout/WorkspaceShell.svelte';
-  import ModelActions from '$lib/components/actions/ModelActions.svelte';
-  import { PANEL_GROUPS } from '$lib/components/panel-groups';
+  import type { ModelData } from '$lib/client';
   import { bus } from '$lib/utils/bus';
+  import { afterNavigate, goto } from '$app/navigation';
+  import { page } from '$app/state';
   import { modelStore } from '$lib/stores/model-store.svelte';
+  import { focusStore } from '$lib/stores/focus-store.svelte';
+  import { FOCUSES, owningFocus } from '$lib/focus/registry';
+  import { isPredefined, refreshModelFromBackend } from '$lib/utils/modelSync';
 
-  // Coming back from /am: its page teardown may run after this page is set up.
-  modelStore.useWorkspace('');
+  // /perihub?focus=<id> selects a focus. Dropped from the URL, or a reload would undo a later choice.
+  afterNavigate(() => {
+    const id = page.url.searchParams.get('focus');
+    if (!id) return;
+    if (FOCUSES.some((f) => f.id === id)) focusStore.select(id);
+    goto('/perihub', { replaceState: true });
+  });
+
+  async function resetData() {
+    const { file } = modelStore.selectedModel;
+    const owner = owningFocus();
+    if (owner?.model) {
+      modelStore.modelData = owner.model.create($state.snapshot(modelStore.modelData) as ModelData);
+    } else if (await isPredefined(file)) {
+      refreshModelFromBackend(file);
+    }
+  }
 
   async function showTutorial() {
     const { driver } = await import('driver.js');
@@ -18,6 +37,15 @@
       overlayOpacity: 0.5,
       showProgress: true,
       steps: [
+        {
+          element: '#FocusBar',
+          popover: {
+            title: 'Level of detail',
+            description:
+              'Basic shows the main settings, Expert shows everything. With more than one focus available, pick your use case here too.',
+            side: 'right'
+          }
+        },
         {
           element: '#ModelActions',
           popover: {
@@ -77,6 +105,7 @@
 
   onMount(() => {
     bus.on('showTutorial' as never, showTutorial);
+    bus.on('resetData', resetData);
 
     // Auto-launch the tour once for first-time visitors instead of relying
     // solely on them discovering the help icon in the header.
@@ -85,7 +114,10 @@
       setTimeout(showTutorial, 600);
     }
 
-    return () => bus.off('showTutorial' as never, showTutorial);
+    return () => {
+      bus.off('showTutorial' as never, showTutorial);
+      bus.off('resetData', resetData);
+    };
   });
 </script>
 
@@ -93,8 +125,4 @@
   <title>PeriHub — Model Builder</title>
 </svelte:head>
 
-{#snippet modelActions()}
-  <ModelActions />
-{/snippet}
-
-<WorkspaceShell setupActions={modelActions} groups={PANEL_GROUPS} />
+<WorkspaceShell />

@@ -1,14 +1,15 @@
 <script lang="ts">
   import { Accordion } from 'bits-ui';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { modelStore } from '$lib/stores/model-store.svelte';
   import { viewStore } from '$lib/stores/view-store.svelte';
   import { bus } from '$lib/utils/bus';
-  import { storageKey } from '$lib/utils/storage-key';
+  import { currentFocus, currentLevel, setupFocus } from '$lib/focus/registry';
+  import { sectionVisible } from '$lib/focus/level';
   import { sectionStatus } from '$lib/utils/schemaValidation';
   import { missingBySection } from '$lib/perilab/missing';
   import AccordionItem from '$lib/components/ui/AccordionItem.svelte';
-  import { PANEL_GROUPS, type PanelGroup } from '$lib/components/panel-groups';
+  import { PANEL_GROUPS } from '$lib/components/panel-groups';
 
   // scrollable=true (default, desktop/tablet inside the resizable-feeling
   // flex pane): this component owns its own bounded scroll region and fills
@@ -17,56 +18,63 @@
   // instead, since on mobile the *tab panel* scrolls the whole column -
   // nesting another independently-scrolling region inside that produces a
   // scroll-within-scroll that's awkward on touch.
-  let {
-    scrollable = true,
-    groups = PANEL_GROUPS
-  }: { scrollable?: boolean; groups?: PanelGroup[] } = $props();
-
-  const ALL_SECTION_KEYS = $derived(groups.flatMap((g) => g.sections.map((s) => s.key)));
+  let { scrollable = true }: { scrollable?: boolean } = $props();
 
   // Keyed by section key instead of array index, so state survives
-  // `groups` being reordered/extended and can't silently drift out of
+  // PANEL_GROUPS being reordered/extended and can't silently drift out of
   // sync with the number of panels.
   let openPanels = $state<string[]>([]);
 
-  const panelGroups = $derived.by(() => {
+  const allGroups = $derived.by(() => {
     const missing = missingBySection(modelStore.modelData);
-    return groups
+    return PANEL_GROUPS.map((group) => ({
+      ...group,
+      sections: group.sections
+        .filter((section) => !section.visible || section.visible())
+        .map((section) => ({
+          ...section,
+          missing: missing[section.field] ?? [],
+          status: sectionStatus(
+            section.field,
+            section.schema,
+            section.schemaKind,
+            modelStore.modelData[section.field],
+            section.isUsed,
+            section.isReady,
+            missing[section.field]?.length ?? 0
+          )
+        }))
+    }));
+  });
+
+  const panelGroups = $derived(
+    allGroups
       .map((group) => ({
         ...group,
-        sections: group.sections
-          .filter((section) => !section.visible || section.visible())
-          .map((section) => ({
-            ...section,
-            missing: missing[section.field] ?? [],
-            status: sectionStatus(
-              section.field,
-              section.schema,
-              section.schemaKind,
-              modelStore.modelData[section.field],
-              section.isUsed,
-              section.isReady,
-              missing[section.field]?.length ?? 0
-            )
-          }))
+        sections: group.sections.filter((s) =>
+          sectionVisible(setupFocus(), currentLevel(), s.key, s.status)
+        )
       }))
       .filter((group) => group.sections.length > 0)
       .map((group) => ({
         ...group,
         completeCount: group.sections.filter((s) => s.status === 'complete').length,
         usedCount: group.sections.filter((s) => s.status !== 'unused').length
-      }));
-  });
+      }))
+  );
 
   $effect(() => {
-    viewStore.setupComplete = panelGroups.every((g) => g.completeCount === g.usedCount);
+    viewStore.setupComplete = allGroups.every((g) =>
+      g.sections.every((s) => s.status !== 'incomplete')
+    );
   });
 
-  // Per workspace: /am has other sections, so it must not inherit /perihub's open ones.
-  const panelsKey = () => storageKey(modelStore.workspace, 'openPanels');
+  // Open sections are remembered per focus; WorkspaceShell remounts this component when the focus changes.
+  const focusId = untrack(() => currentFocus().id);
+  const panelsKey = focusId === 'general' ? 'openPanels' : `${focusId}:openPanels`;
 
   onMount(() => {
-    const stored = localStorage.getItem(panelsKey());
+    const stored = localStorage.getItem(panelsKey);
     if (stored) {
       try {
         const parsed = JSON.parse(stored);
@@ -76,15 +84,16 @@
           // Legacy positional boolean-array format from before this
           // rewrite - can't be reliably mapped onto named keys, so drop it
           // rather than risk showing the wrong panels open.
-          localStorage.removeItem(panelsKey());
+          localStorage.removeItem(panelsKey);
         }
       } catch {
-        localStorage.removeItem(panelsKey());
+        localStorage.removeItem(panelsKey);
       }
     }
 
     const openHidePanels = () => {
-      openPanels = openPanels.length > 0 ? [] : ALL_SECTION_KEYS;
+      openPanels =
+        openPanels.length > 0 ? [] : panelGroups.flatMap((g) => g.sections.map((s) => s.key));
     };
     bus.on('openHidePanels', openHidePanels);
     return () => bus.off('openHidePanels', openHidePanels);
@@ -92,7 +101,7 @@
 
   $effect(() => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem(panelsKey(), JSON.stringify(openPanels));
+      localStorage.setItem(panelsKey, JSON.stringify(openPanels));
     }
   });
 </script>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from 'svelte';
+  import { onMount, setContext } from 'svelte';
   import { Tabs } from 'bits-ui';
   import {
     Sliders,
@@ -14,13 +14,20 @@
   import ViewComp from '$lib/components/ViewComp.svelte';
   import TextComp from '$lib/components/TextComp.svelte';
   import ViewActions from '$lib/components/actions/ViewActions.svelte';
-  import TextActions from '$lib/components/actions/TextActions.svelte';
-  import type { PanelGroup } from '$lib/components/panel-groups';
+  import FocusBar from '$lib/components/layout/FocusBar.svelte';
+  import ModelActions from '$lib/components/actions/ModelActions.svelte';
+  import Button from '$lib/components/ui/Button.svelte';
+  import { currentFocus, currentLevel, modelFits, setupFocus } from '$lib/focus/registry';
+  import { BASIC_PARAMS } from '$lib/focus/level';
+  import { startModel } from '$lib/focus/start-model';
   import { viewStore } from '$lib/stores/view-store.svelte';
 
-  // Shared /perihub and /am layout: only the toolbar above the settings
-  // accordion (`setupActions`) and the accordion's sections (`groups`) differ.
-  let { setupActions, groups }: { setupActions: Snippet; groups: PanelGroup[] } = $props();
+  // The focus ($lib/focus) decides what is above the model toolbar, which sections and parameters Basic shows, the
+  // viewer tabs and the results panel; everything else here is the same for all of them.
+  const focus = $derived(currentFocus());
+  setContext(BASIC_PARAMS, () =>
+    currentLevel() === 'basic' ? (setupFocus().basicParams ?? []) : null
+  );
 
   let mobileTab = $state('setup');
 
@@ -147,6 +154,11 @@
     localStorage.setItem('periHubTextCollapsed', String(textCollapsed));
   }
 
+  // A node clicked in the results view is shown in the lower pane.
+  $effect(() => {
+    if (viewStore.resultsProbe) textCollapsed = false;
+  });
+
   // On mobile, Generate/Run switch viewStore.viewId to show their output -
   // follow it to the Results tab, otherwise the user never sees it.
   let lastViewId = viewStore.viewId;
@@ -157,6 +169,21 @@
     }
   });
 </script>
+
+{#snippet setup()}
+  <FocusBar />
+  {#if focus.model && !modelFits()}
+    <div class="border-border space-y-2 border-b p-3 text-sm">
+      <p>The open model has no {focus.model.needs}.</p>
+      <Button size="sm" onclick={() => startModel(focus.model!)}>
+        Start {focus.model.title} model
+      </Button>
+    </div>
+  {:else if focus.setup}
+    <focus.setup startModel={() => startModel(focus.model!)} />
+  {/if}
+  <div id="ModelActions"><ModelActions /></div>
+{/snippet}
 
 {#if isDesktop}
   <!-- Desktop / tablet layout: side-by-side panels, split adjustable via the
@@ -186,9 +213,9 @@
         <span class="text-xs font-medium [writing-mode:vertical-rl]">Setup</span>
       </button>
       <div class="flex min-h-0 flex-1 flex-col {setupCollapsed ? 'invisible' : ''}">
-        <div id="ModelActions">{@render setupActions()}</div>
+        {@render setup()}
         <div id="ExpansionComp" class="min-h-0 flex-1 overflow-hidden">
-          <ExpansionComp {groups} />
+          {#key focus.id}<ExpansionComp />{/key}
         </div>
       </div>
     </div>
@@ -285,7 +312,6 @@
         <div
           class="flex min-h-0 flex-1 flex-col overflow-hidden {textCollapsed ? 'invisible' : ''}"
         >
-          <div id="TextActions"><TextActions /></div>
           <div id="TextComp" class="min-h-0 flex-1 overflow-hidden"><TextComp /></div>
         </div>
       </div>
@@ -321,9 +347,9 @@
 
       <div class="min-h-0 flex-1 overflow-hidden">
         <Tabs.Content value="setup" class="flex h-full flex-col overflow-hidden p-2">
-          {@render setupActions()}
+          {@render setup()}
           <div class="min-h-0 flex-1 overflow-y-auto">
-            <ExpansionComp scrollable={false} {groups} />
+            {#key focus.id}<ExpansionComp scrollable={false} />{/key}
           </div>
         </Tabs.Content>
         <Tabs.Content value="results" class="flex h-full flex-col overflow-hidden p-2">
@@ -331,7 +357,6 @@
           <div class="min-h-0 flex-1 overflow-hidden"><ViewComp /></div>
         </Tabs.Content>
         <Tabs.Content value="input" class="flex h-full flex-col overflow-hidden p-2">
-          <TextActions />
           <div class="min-h-0 flex-1 overflow-hidden"><TextComp /></div>
         </Tabs.Content>
       </div>

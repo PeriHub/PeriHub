@@ -124,6 +124,11 @@ class ViewStore {
       filename: image.filename
     };
   }
+  // Shared between the results view and the focus's results panel in the lower viewer (TextComp). ResultsView sets
+  // the fields while it is open (null = closed) and the clicked node, the panel the number of layers.
+  resultsFields = $state.raw<string[] | null>(null);
+  resultsProbe = $state.raw<[number, number, number] | null>(null);
+  resultsLayerMax = $state<number | null>(null);
   // Printed polylines of the last inspected AM toolpath (`/am/inspect` info.paths), drawn by ToolpathView.
   toolpath = $state.raw<{ layer: number; points: number[][] }[] | null>(null);
   // Parsed live from the streamed log text - see parseLogProgress. null

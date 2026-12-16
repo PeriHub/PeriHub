@@ -259,16 +259,20 @@
   onDestroy(closeStream);
 </script>
 
-<div class="border-border bg-muted/30 flex items-center gap-1 border-b px-2 py-1">
-  <Button
-    variant="ghost"
-    size="icon"
-    onclick={writeInputFile}
-    disabled={!defaultStore.status.created || viewStore.textId !== 'input' || authStore.isGuest}
-    title={authStore.isGuest ? 'Log in for full access' : 'Save Inputfile'}
-  >
-    <Save class="h-4 w-4" />
-  </Button>
-  <div class="flex-1"></div>
-  <Toggle bind:checked={debug} label="Debug" />
+<!-- Sits in the tab row of TextComp; always mounted, since it also streams the log. -->
+<div class="flex h-full items-center px-2">
+  {#if viewStore.textId === 'input'}
+    <Button
+      variant="ghost"
+      size="sm"
+      onclick={writeInputFile}
+      disabled={!defaultStore.status.created || authStore.isGuest}
+      title={authStore.isGuest ? 'Log in for full access' : 'Save Inputfile'}
+    >
+      <Save class="h-4 w-4" />
+      Save
+    </Button>
+  {:else if viewStore.textId === 'log'}
+    <Toggle bind:checked={debug} label="Debug" />
+  {/if}
 </div>

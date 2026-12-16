@@ -39,8 +39,23 @@ import DeviationsSettings from '$lib/components/expansions/Deviations.svelte';
 // filled in", read straight from the backend's OpenAPI schema (see
 // $lib/utils/schemaValidation.ts) rather than a second hand-maintained
 // list of required fields that could drift from support/base_models.py.
+export type SectionKey =
+  | 'model'
+  | 'discretization'
+  | 'blocks'
+  | 'material'
+  | 'thermal'
+  | 'additive'
+  | 'damage'
+  | 'contact'
+  | 'boundaryConditions'
+  | 'bondFilters'
+  | 'output'
+  | 'solver'
+  | 'deviations';
+
 export interface PanelSection {
-  key: string;
+  key: SectionKey;
   label: string;
   icon: Component;
   component: Component;
@@ -204,20 +219,4 @@ export const PANEL_GROUPS: PanelGroup[] = [
       }
     ]
   }
-];
-
-const section = (key: string): PanelSection => {
-  const found = PANEL_GROUPS.flatMap((g) => g.sections).find((s) => s.key === key);
-  if (!found) throw new Error(`unknown panel section: ${key}`);
-  return found;
-};
-
-// The /am page: the AM-relevant sections only, reusing the objects above.
-export const AM_PANEL_GROUPS: PanelGroup[] = [
-  {
-    key: 'am',
-    label: 'AM',
-    sections: ['discretization', 'blocks', 'thermal', 'additive'].map(section)
-  },
-  { key: 'simulation', label: 'Simulation', sections: ['output', 'solver'].map(section) }
 ];

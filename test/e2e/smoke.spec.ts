@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   // The editor auto-launches its driver.js tour on a first visit; its overlay would swallow clicks.
   await page.addInitScript(() => localStorage.setItem('periHubTourSeen', 'true'));
+  // No backend: answer what isn't mocked below right away instead of leaving requests hanging.
+  await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: { detail: 'e2e' } }));
   await page.route('**/api/config/public', (route) =>
     route.fulfill({
       json: {

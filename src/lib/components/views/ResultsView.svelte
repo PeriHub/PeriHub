@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
-  import type { Component } from 'svelte';
-  import { Accordion, Dialog } from 'bits-ui';
+  import { Dialog, Popover } from 'bits-ui';
   import {
     RotateCw,
     Maximize,
@@ -13,7 +12,6 @@
     FastForward,
     SkipForward,
     Settings,
-    SlidersHorizontal,
     LoaderCircle
   } from 'lucide-svelte';
   import { modelStore } from '$lib/stores/model-store.svelte';
@@ -25,33 +23,19 @@
   import axios from 'axios';
   import { api } from '$lib/api/client';
   import { parseResultsFrame, type ResultsFrame } from '$lib/utils/results-frame';
-  import Button from '$lib/components/ui/Button.svelte';
+  import Button, { buttonVariants } from '$lib/components/ui/Button.svelte';
   import Select from '$lib/components/ui/Select.svelte';
   import Input from '$lib/components/ui/Input.svelte';
   import Label from '$lib/components/ui/Label.svelte';
-  import AccordionItem from '$lib/components/ui/AccordionItem.svelte';
   import VerticalColoredLegend from '$lib/components/views/VerticalColoredLegend.svelte';
   import ResultsScene from '$lib/components/views/ResultsScene.svelte';
   import CameraViewMenu from '$lib/components/three/CameraViewMenu.svelte';
   import Toggle from '$lib/components/ui/Toggle.svelte';
   import { drawColorBar } from '$lib/components/three/colorTransfer';
   import { downloadFile } from '$lib/utils/download';
-  import { getAmReport } from '$lib/client';
-  import type { AmReport } from '$lib/client';
-  import { publicConfig } from '$lib/config';
-  import { HDT_FIELDS } from '$lib/utils/am-deck';
-  import AmResultsPanel from '$lib/components/views/AmResultsPanel.svelte';
+  import { resultsPanel } from '$lib/focus/registry';
 
   const modelData = $derived(modelStore.modelData);
-
-  // Height of the AM results panel below the 3D view, in % of the view; dragged/arrow-keyed on the splitter
-  // above it and remembered, like the workspace splits.
-  let rootEl = $state<HTMLDivElement>();
-  let amPanelPct = $state(Number(globalThis.localStorage?.getItem('periHubAmPanelHeight')) || 45);
-  function setAmPanel(pct: number) {
-    amPanelPct = Math.min(85, Math.max(15, pct));
-    localStorage.setItem('periHubAmPanelHeight', String(amPanelPct));
-  }
 
   const AXIS_OPTIONS = ['X', 'Y', 'Z', 'Magnitude'];
   const FILTER_OPTIONS = ['Active', 'Temperature', 'Displacements', 'Damage'];
@@ -70,17 +54,19 @@
   });
   let variableOptions = $state<string[]>(['Displacements', 'Damage', 'Forces', 'Temperature']);
 
-  // AM results (a Layer field): show the layers up to / only the chosen one, and optionally only the
+  // Only these have an axis to choose.
+  let vectors = $state<string[]>([]);
+
+  // Printed parts (a Layer field): show the layers up to / only the chosen one, and optionally only the
   // HDT-critical nodes.
+  const CRITICAL = 'HDT Critical';
   let layerMode = $state<'off' | 'upTo' | 'only'>('off');
   let layer = $state(1);
   let criticalOnly = $state(false);
-  let report = $state<AmReport | null>(null);
-  let probe = $state<[number, number, number] | null>(null);
   const hasLayer = $derived(variableOptions.includes('Layer'));
-  const hasCritical = $derived(variableOptions.includes(HDT_FIELDS[1]));
-  // ponytail: without the AM report (unlicensed deck) the slider range is a guess; take it from the report if needed.
-  const layerMax = $derived(report?.layers.at(-1)?.layer ?? 100);
+  const hasCritical = $derived(variableOptions.includes(CRITICAL));
+  // Known once the results panel has read it; until then the layer is typed instead of picked on a slider.
+  const layerMax = $derived(viewStore.resultsLayerMax);
 
   function rangeParams() {
     if (!hasLayer) return {};
@@ -90,21 +76,6 @@
       range_min: layerMode === 'only' ? layer : undefined,
       range_max: layer
     };
-  }
-
-  async function loadReport() {
-    report = null;
-    if (!publicConfig.amEnabled || !hasLayer) return;
-    try {
-      report = await getAmReport({
-        modelName: modelStore.selectedModel.file,
-        modelFolderName: modelData.model.modelFolderName,
-        output: modelData.outputs[0]!.name,
-        runId: defaultStore.status.run_id
-      });
-    } catch {
-      report = null;
-    }
   }
 
   let resolution = $state(8);
@@ -125,9 +96,9 @@
   let minValue = $state(0);
   let time = $state(0);
   let playing = $state(false);
-  let expansionValue = $state('');
-  // Narrow screens only: the panel would cover the view, so it starts hidden.
-  let showControls = $state(false);
+  const selectClass = 'h-8 w-auto max-w-44 py-0 text-xs';
+  const popoverClass =
+    'border-border bg-popover text-popover-foreground z-50 rounded-md border p-3 shadow-md';
 
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -180,7 +151,7 @@
             // At step 1 (time 0) nothing is printed yet - the filter would hide every node.
             filter:
               criticalOnly && hasCritical
-                ? HDT_FIELDS[1]
+                ? CRITICAL
                 : modelData.additive?.length && step === 1
                   ? ''
                   : modelParams.filter,
@@ -213,6 +184,8 @@
     maxValue = frame.maxValue;
     minValue = frame.minValue;
     variableOptions = frame.variables;
+    vectors = frame.vectors;
+    viewStore.resultsFields = frame.variables;
     // The backend falls back to the first variable when the requested one is missing - mirror that here.
     if (!variableOptions.includes(modelParams.variable))
       modelParams.variable = variableOptions[0] ?? modelParams.variable;
@@ -324,16 +297,27 @@
   async function refreshResults() {
     await reload();
     await fastForward();
-    await loadReport();
+  }
+
+  function showLayer(n: number) {
+    layerMode = 'only';
+    layer = n;
+    void reload();
+  }
+
+  // The focus's results panel (lower viewer) shows the node; WorkspaceShell expands the pane if it is collapsed.
+  function pickNode(node: [number, number, number]) {
+    viewStore.resultsProbe = node;
+    viewStore.textId = 'results';
   }
 
   onMount(async () => {
     bus.on('refreshResults' as never, refreshResults);
+    bus.on('showLayer', showLayer);
     // Just the data load - ResultsScene/Canvas handles its own sizing
     // (including the tab-mounted-but-hidden case), so no ResizeObserver
     // bookkeeping is needed here any more.
     await reload();
-    void loadReport();
     // After data + tick, the scene ref and Three.js camera/controls are
     // ready — reset the camera so each tab visit starts at a clean framing
     // rather than restoring the user's last view.
@@ -343,43 +327,223 @@
 
   onDestroy(() => {
     bus.off('refreshResults' as never, refreshResults);
+    bus.off('showLayer', showLayer);
+    viewStore.resultsFields = viewStore.resultsProbe = viewStore.resultsLayerMax = null;
     playing = false;
     controller.abort();
     clearTimeout(debounceTimer);
   });
 </script>
 
-<div bind:this={rootEl} class="relative flex h-full flex-col overflow-hidden">
-  <div class="border-border bg-muted/30 flex flex-col gap-1 border-b px-2 py-1.5">
-    <!-- Smaller buttons on narrow screens so all ten fit on one row. -->
+<div class="relative flex h-full flex-col overflow-hidden">
+  <div class="relative min-h-0 flex-1" bind:this={viewport}>
+    <ResultsScene
+      bind:this={scene}
+      points={pointString}
+      values={blockIdString}
+      radius={sphereRadius}
+      {resolution}
+      {minValue}
+      {maxValue}
+      onpick={resultsPanel() ? pickNode : undefined}
+    />
+
+    <!-- What is shown, in one row over the 3D view; everything rarely changed is behind the gear. The row itself
+         lets clicks through to the view. -->
     <div
-      class="flex flex-wrap items-center gap-0.5 md:gap-1 [&_button]:size-8 md:[&_button]:size-9"
+      class="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-2"
     >
-      <Button variant="ghost" size="icon" onclick={reload} title="Reload Model">
-        <RotateCw class="h-4 w-4" />
-      </Button>
-      <Button variant="ghost" size="icon" onclick={() => scene?.resetCamera()} title="Reset Camera">
-        <Maximize class="h-4 w-4" />
-      </Button>
-      <CameraViewMenu onSelect={(direction) => scene?.fitToPoints(direction)} />
-      <Button
-        variant="ghost"
-        size="icon"
-        onclick={() => (dialogScreenshot = true)}
-        title="Save screenshot"
+      <div
+        class="border-border bg-background/90 pointer-events-auto flex min-w-0 flex-wrap items-center gap-1 rounded-md border p-0.5 shadow-sm backdrop-blur-sm"
       >
-        <ImageDown class="h-4 w-4" />
-      </Button>
-      <Button
-        variant={showControls ? 'secondary' : 'ghost'}
-        size="icon"
-        class="md:hidden"
-        onclick={() => (showControls = !showControls)}
-        title="View options"
-        aria-pressed={showControls}
+        <Select
+          id="results-variable"
+          class={selectClass}
+          aria-label="Variable"
+          title="Variable"
+          bind:value={modelParams.variable}
+          onchange={reload}
+        >
+          {#each variableOptions as option (option)}
+            <option value={option}>{option}</option>
+          {/each}
+        </Select>
+        {#if vectors.includes(modelParams.variable)}
+          <Select
+            id="results-axis"
+            class={selectClass}
+            aria-label="Axis"
+            title="Component of the vector"
+            bind:value={modelParams.axis}
+            onchange={reload}
+          >
+            {#each AXIS_OPTIONS as option (option)}
+              <option value={option}>{option}</option>
+            {/each}
+          </Select>
+        {/if}
+        {#if hasLayer}
+          <Select
+            id="results-layer-mode"
+            class={selectClass}
+            aria-label="Layers"
+            title="Layers"
+            bind:value={layerMode}
+            onchange={reload}
+          >
+            <option value="off">All layers</option>
+            <option value="upTo">Up to layer</option>
+            <option value="only">Only layer</option>
+          </Select>
+          {#if layerMode !== 'off'}
+            {#if layerMax}
+              <input
+                id="results-layer"
+                type="range"
+                min="1"
+                max={layerMax}
+                step="1"
+                aria-label="Layer number"
+                bind:value={layer}
+                oninput={debouncedReload}
+                class="accent-primary w-28"
+              />
+              <span class="pr-1 text-xs tabular-nums">{layer}</span>
+            {:else}
+              <Input
+                id="results-layer"
+                class="h-8 w-16 text-xs"
+                type="number"
+                min="1"
+                step="1"
+                aria-label="Layer number"
+                bind:value={layer}
+                oninput={debouncedReload}
+              />
+            {/if}
+          {/if}
+        {/if}
+        {#if hasCritical}
+          <Button
+            variant={criticalOnly ? 'default' : 'ghost'}
+            size="sm"
+            title="Critical nodes only"
+            aria-label="Critical nodes only"
+            aria-pressed={criticalOnly}
+            onclick={() => {
+              criticalOnly = !criticalOnly;
+              reload();
+            }}
+          >
+            Critical
+          </Button>
+        {/if}
+        <Popover.Root>
+          <Popover.Trigger
+            class="{buttonVariants({ variant: 'ghost', size: 'icon' })} relative size-8"
+            title="View options"
+            aria-label={modelParams.filter
+              ? `View options, filtered by ${modelParams.filter}`
+              : 'View options'}
+          >
+            <Settings class="h-4 w-4" />
+            {#if modelParams.filter}
+              <span
+                class="bg-primary absolute top-1 right-1 h-2 w-2 rounded-full"
+                title="Filtered by {modelParams.filter}"
+              ></span>
+            {/if}
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content
+              align="start"
+              sideOffset={6}
+              class="{popoverClass} flex max-h-[var(--bits-popover-content-available-height)] w-56 flex-col gap-2 overflow-y-auto"
+            >
+              <div>
+                <Label for="results-filter">Filter</Label>
+                <Select id="results-filter" bind:value={modelParams.filter} onchange={reload}>
+                  <option value="">-</option>
+                  {#each FILTER_OPTIONS as option (option)}
+                    <option value={option}>{option}</option>
+                  {/each}
+                </Select>
+              </div>
+              <div>
+                <Label for="results-displ-factor">Displacement factor</Label>
+                <Input
+                  id="results-displ-factor"
+                  type="number"
+                  bind:value={modelParams.displFactor}
+                  oninput={debouncedReload}
+                />
+              </div>
+              <div>
+                <Label for="results-node-size">Node size: {multiplier}%</Label>
+                <input
+                  id="results-node-size"
+                  type="range"
+                  min="1"
+                  max="200"
+                  step="1"
+                  bind:value={multiplier}
+                  class="accent-primary w-full"
+                />
+              </div>
+              <div>
+                <Label for="results-resolution">Resolution: {resolution}</Label>
+                <input
+                  id="results-resolution"
+                  type="range"
+                  min="3"
+                  max="20"
+                  step="1"
+                  bind:value={resolution}
+                  class="accent-primary w-full"
+                />
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <Label for="results-background">Background</Label>
+                <input
+                  id="results-background"
+                  type="color"
+                  bind:value={viewStore.sceneBackground}
+                  class="border-border h-7 w-12 cursor-pointer rounded border bg-transparent"
+                />
+              </div>
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+      </div>
+      <div
+        class="border-border bg-background/90 pointer-events-auto flex shrink-0 rounded-md border p-0.5 shadow-sm backdrop-blur-sm [&_button]:size-8"
       >
-        <SlidersHorizontal class="h-4 w-4" />
-      </Button>
+        <Button variant="ghost" size="icon" onclick={reload} title="Reload Model">
+          <RotateCw class="h-4 w-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onclick={() => scene?.resetCamera()}
+          title="Reset Camera"
+        >
+          <Maximize class="h-4 w-4" />
+        </Button>
+        <CameraViewMenu onSelect={(direction) => scene?.fitToPoints(direction)} />
+        <Button
+          variant="ghost"
+          size="icon"
+          onclick={() => (dialogScreenshot = true)}
+          title="Save screenshot"
+        >
+          <ImageDown class="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+
+    <div
+      class="border-border bg-background/90 absolute inset-x-2 bottom-2 flex items-center rounded-md border p-0.5 shadow-sm backdrop-blur-sm [&_button]:size-8"
+    >
       <Button
         variant="ghost"
         size="icon"
@@ -392,12 +556,15 @@
       <Button variant="ghost" size="icon" onclick={backward} title="Backward">
         <Rewind class="h-4 w-4" />
       </Button>
-      <Button variant="ghost" size="icon" disabled={!playing} onclick={pause} title="Pause">
-        <Pause class="h-4 w-4" />
-      </Button>
-      <Button variant="ghost" size="icon" disabled={playing} onclick={play} title="Play">
-        <Play class="h-4 w-4" />
-      </Button>
+      {#if playing}
+        <Button variant="ghost" size="icon" onclick={pause} title="Pause">
+          <Pause class="h-4 w-4" />
+        </Button>
+      {:else}
+        <Button variant="ghost" size="icon" onclick={play} title="Play">
+          <Play class="h-4 w-4" />
+        </Button>
+      {/if}
       <Button variant="ghost" size="icon" onclick={forward} title="Forward">
         <FastForward class="h-4 w-4" />
       </Button>
@@ -410,182 +577,73 @@
       >
         <SkipForward class="h-4 w-4" />
       </Button>
-
-      <div class="flex w-full min-w-[160px] items-center gap-2 px-2 md:ml-2 md:w-auto">
-        <label for="results-step" class="text-muted-foreground text-xs whitespace-nowrap">
-          Time Step: {modelParams.step}
-        </label>
-        <input
-          id="results-step"
-          type="range"
-          min="0"
-          max={modelParams.numberOfSteps}
-          step="1"
-          bind:value={modelParams.step}
-          oninput={() => cache.has(modelParams.step) && showStep()}
-          onchange={() => showStep()}
-          class="accent-primary flex-1"
-        />
-        <span
-          class="text-muted-foreground flex shrink-0 items-center gap-1 text-xs whitespace-nowrap tabular-nums"
-          title="Simulation time of this step"
-        >
-          {#if stepLoading}<LoaderCircle class="h-3 w-3 animate-spin" />{/if}
-          t = {+time.toPrecision(3)}
-        </span>
-      </div>
+      <input
+        id="results-step"
+        type="range"
+        min="0"
+        max={modelParams.numberOfSteps}
+        step="1"
+        aria-label="Time step"
+        bind:value={modelParams.step}
+        oninput={() => cache.has(modelParams.step) && showStep()}
+        onchange={() => showStep()}
+        class="accent-primary mx-2 min-w-0 flex-1"
+      />
+      <span
+        class="text-muted-foreground flex shrink-0 items-center gap-1 pr-2 text-xs whitespace-nowrap tabular-nums"
+        title="Time step and its simulation time"
+      >
+        {#if stepLoading}<LoaderCircle class="h-3 w-3 animate-spin" />{/if}
+        {modelParams.step} / {modelParams.numberOfSteps} · t = {+time.toPrecision(3)}
+      </span>
     </div>
-  </div>
 
-  <div class="relative min-h-0 flex-1" bind:this={viewport}>
-    <ResultsScene
-      bind:this={scene}
-      points={pointString}
-      values={blockIdString}
-      radius={sphereRadius}
-      {resolution}
-      {minValue}
-      {maxValue}
-      onpick={publicConfig.amEnabled && hasLayer ? (p) => (probe = p) : undefined}
-    />
-
-    <!-- Variable/axis/filter controls, floating over the 3D view like the
-         old absolutely-positioned `.variables` panel. Positioned relative to
-         this viewport wrapper (not the whole component), so it always sits
-         at the top-left of the 3D view regardless of how many rows the
-         toolbar above ends up needing. -->
-    <div
-      class="border-border bg-background/90 absolute top-2 left-2 max-h-[calc(100%-1rem)] w-56 flex-col overflow-y-auto md:flex {showControls
-        ? 'flex'
-        : 'hidden'} gap-2 rounded-md border p-2 shadow-sm backdrop-blur-sm"
-    >
-      <div>
-        <Label for="results-variable">Variable</Label>
-        <Select id="results-variable" bind:value={modelParams.variable} onchange={reload}>
-          {#each variableOptions as option (option)}
-            <option value={option}>{option}</option>
-          {/each}
-        </Select>
-      </div>
-      <div>
-        <Label for="results-axis">Axis</Label>
-        <Select id="results-axis" bind:value={modelParams.axis} onchange={reload}>
-          {#each AXIS_OPTIONS as option (option)}
-            <option value={option}>{option}</option>
-          {/each}
-        </Select>
-      </div>
-      <div>
-        <Label for="results-displ-factor">Displ. Magnitude</Label>
-        <Input
-          id="results-displ-factor"
-          type="number"
-          bind:value={modelParams.displFactor}
-          oninput={debouncedReload}
-        />
-      </div>
-
-      {#if hasLayer}
-        <div>
-          <Label for="results-layer-mode">Layers</Label>
-          <Select id="results-layer-mode" bind:value={layerMode} onchange={reload}>
-            <option value="off">All</option>
-            <option value="upTo">Up to layer</option>
-            <option value="only">Only layer</option>
-          </Select>
-          <Label for="results-layer">Layer: {layer}</Label>
-          <input
-            id="results-layer"
-            type="range"
-            min="1"
-            max={layerMax}
-            step="1"
-            disabled={layerMode === 'off'}
-            bind:value={layer}
-            oninput={debouncedReload}
-            class="accent-primary w-full"
-          />
-        </div>
-        {#if hasCritical}
-          <Toggle
-            bind:checked={criticalOnly}
-            label="Critical nodes only"
-            onCheckedChange={() => reload()}
-          />
-        {/if}
-      {/if}
-
-      <Accordion.Root type="single" bind:value={expansionValue}>
-        <AccordionItem value="options" label="Options" icon={Settings as unknown as Component}>
-          <div class="flex flex-col gap-2">
+    <!-- Between the camera buttons and the playback bar; shrinks with the view. -->
+    <div class="absolute right-2 bottom-14 h-56 max-h-[calc(100%-7rem)]">
+      <Popover.Root>
+        <Popover.Trigger
+          class="focus-visible:ring-ring block h-full cursor-pointer rounded-md focus-visible:ring-2 focus-visible:outline-none"
+          title="Set the colour range"
+          aria-label="Colour range"
+        >
+          <VerticalColoredLegend min={minValue} max={maxValue} labelColor={legendLabelColor} />
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content side="left" sideOffset={56} class="{popoverClass} w-44 space-y-2">
             <div>
-              <Label for="results-filter">Filter</Label>
-              <Select id="results-filter" bind:value={modelParams.filter} onchange={reload}>
-                <option value="">-</option>
-                {#each FILTER_OPTIONS as option (option)}
-                  <option value={option}>{option}</option>
-                {/each}
-              </Select>
+              <Label for="results-max">Max.</Label>
+              <Input
+                id="results-max"
+                type="number"
+                placeholder="Auto"
+                bind:value={modelParams.colorBarMax}
+                oninput={debouncedReload}
+              />
             </div>
             <div>
               <Label for="results-min">Min.</Label>
               <Input
                 id="results-min"
                 type="number"
+                placeholder="Auto"
                 bind:value={modelParams.colorBarMin}
                 oninput={debouncedReload}
               />
             </div>
-            <div>
-              <Label for="results-max">Max.</Label>
-              <Input
-                id="results-max"
-                type="number"
-                bind:value={modelParams.colorBarMax}
-                oninput={debouncedReload}
-              />
-            </div>
-            <div>
-              <Label for="results-node-size">Node size: {multiplier}%</Label>
-              <input
-                id="results-node-size"
-                type="range"
-                min="1"
-                max="200"
-                step="1"
-                bind:value={multiplier}
-                class="accent-primary w-full"
-              />
-            </div>
-            <div>
-              <Label for="results-resolution">Resolution: {resolution}</Label>
-              <input
-                id="results-resolution"
-                type="range"
-                min="3"
-                max="20"
-                step="1"
-                bind:value={resolution}
-                class="accent-primary w-full"
-              />
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <Label for="results-background">Background</Label>
-              <input
-                id="results-background"
-                type="color"
-                bind:value={viewStore.sceneBackground}
-                class="border-border h-7 w-12 cursor-pointer rounded border bg-transparent"
-              />
-            </div>
-          </div>
-        </AccordionItem>
-      </Accordion.Root>
-    </div>
-
-    <!-- Shrinks with the view (the AM panel below can take most of it) instead of spilling over the toolbar. -->
-    <div class="absolute right-2 bottom-2 h-56 max-h-[calc(100%-1rem)]">
-      <VerticalColoredLegend min={minValue} max={maxValue} labelColor={legendLabelColor} />
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={modelParams.colorBarMin == null && modelParams.colorBarMax == null}
+              onclick={() => {
+                modelParams.colorBarMin = modelParams.colorBarMax = null;
+                reload();
+              }}
+            >
+              Reset to auto
+            </Button>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
     </div>
 
     {#if modelLoading}
@@ -594,45 +652,6 @@
       </div>
     {/if}
   </div>
-
-  {#if publicConfig.amEnabled && hasLayer}
-    <div
-      role="separator"
-      aria-orientation="horizontal"
-      aria-label="Resize AM results panel"
-      aria-valuenow={Math.round(amPanelPct)}
-      aria-valuemin={15}
-      aria-valuemax={85}
-      tabindex="0"
-      class="group flex h-2 shrink-0 cursor-row-resize items-center"
-      onpointerdown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-      onpointermove={(e) => {
-        if (!e.currentTarget.hasPointerCapture(e.pointerId) || !rootEl) return;
-        const rect = rootEl.getBoundingClientRect();
-        setAmPanel(((rect.bottom - e.clientY) / rect.height) * 100);
-      }}
-      onkeydown={(e) => {
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-          e.preventDefault();
-          setAmPanel(amPanelPct + (e.key === 'ArrowUp' ? 2 : -2));
-        }
-      }}
-    >
-      <div class="bg-border group-hover:bg-primary h-px w-full transition-colors"></div>
-    </div>
-    <div class="min-h-0 shrink-0 overflow-y-auto" style:height="{amPanelPct}%">
-      <AmResultsPanel
-        {report}
-        runId={defaultStore.status.run_id}
-        {probe}
-        onlayer={(n) => {
-          layerMode = 'only';
-          layer = n;
-          reload();
-        }}
-      />
-    </div>
-  {/if}
 </div>
 
 <Dialog.Root bind:open={dialogScreenshot}>

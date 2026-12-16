@@ -2,6 +2,8 @@ export type AppEvents = {
   resetData: void;
   openHidePanels: void;
   showTutorial: void;
+  /** Show only this layer in the results view. */
+  showLayer: number;
 };
 
 type Handler<T> = (payload: T) => void;

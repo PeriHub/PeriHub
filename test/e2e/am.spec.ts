@@ -6,6 +6,8 @@ test.describe.configure({ retries: 2 });
 // No backend in e2e (same route-mock pattern as smoke.spec.ts); the licence is mocked via /config/public.
 async function mockBackend(page: Page, amEnabled: boolean) {
   await page.addInitScript(() => localStorage.setItem('periHubTourSeen', 'true'));
+  // No backend: answer what isn't mocked below right away instead of leaving requests hanging.
+  await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: { detail: 'e2e' } }));
   await page.route('**/api/config/public', (route) =>
     route.fulfill({
       json: {
@@ -35,24 +37,28 @@ async function mockBackend(page: Page, amEnabled: boolean) {
     })
   );
   await page.route('**/api/library/**', (route) => route.fulfill({ json: [] }));
-  // No backend: answer fast instead of leaving requests in flight (they fail with ERR_NETWORK_CHANGED
-  // in WSL, taking the route chunk loads of a client-side navigation down with them).
-  await page.route('**/api/models/**', (route) =>
-    route.fulfill({ status: 404, json: { detail: 'e2e' } })
+  // PeriHubLogo is predefined although its mesh is uploaded (see isPredefined).
+  await page.route('**/api/models', (route) =>
+    route.fulfill({ json: [{ file: 'PeriHubLogo', title: 'PeriHub Logo' }] })
   );
 }
 
-test('without the licence /am redirects to the editor and has no nav entry', async ({ page }) => {
+test('without the licence /am opens the workspace without a focus choice', async ({ page }) => {
   await mockBackend(page, false);
   await page.goto('/am');
   await expect(page).toHaveURL(/\/perihub$/);
-  await expect(page.locator('header a[href="/am"]')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Level of detail' })).toBeVisible();
+  await expect(page.getByLabel('Focus')).toHaveCount(0);
 });
 
-test('with the licence the nav shows AM', async ({ page }) => {
+test('with the licence /am selects the AM focus, which is remembered', async ({ page }) => {
   await mockBackend(page, true);
-  await page.goto('/perihub');
-  await expect(page.locator('header nav a[href="/am"]')).toBeVisible();
+  await page.goto('/am');
+  await expect(page).toHaveURL(/\/perihub$/);
+  await expect(page.getByLabel('Focus')).toHaveValue('am');
+  await page.reload();
+  await expect(page.getByLabel('Focus')).toHaveValue('am');
+  await expect(page.getByRole('button', { name: 'Basic' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 async function mockUpload(page: Page) {
@@ -88,6 +94,7 @@ async function mockUpload(page: Page) {
 
 async function dropGcode(page: Page) {
   await page.goto('/am');
+  await page.getByRole('button', { name: 'Start AM print model' }).click();
   await page
     .locator('input[type="file"][accept=".gcode,.src"]')
     .setInputFiles('test/e2e/fixtures/small.gcode');
@@ -112,7 +119,7 @@ test('a dropped G-code file fills the recommended sampling and shows the preview
   await expect(page.getByLabel('G-code preview of small.gcode')).toBeVisible();
 });
 
-test('a reload of /am keeps the uploaded program and the recommendation', async ({ page }) => {
+test('a reload keeps the uploaded program and the recommendation', async ({ page }) => {
   await mockUpload(page);
   await dropGcode(page);
   await page.reload();
@@ -147,15 +154,78 @@ test('after a reload the hint, the preset and the recommendation for a process c
   await expect(page.getByRole('spinbutton', { name: /^Density of/ })).toHaveValue('1000');
 });
 
-test('Open in full editor lands on /perihub with the AM deck and no error', async ({ page }) => {
+test('switching the focus keeps the model', async ({ page }) => {
   await mockUpload(page);
-  page.on('dialog', (d) => d.accept());
   await dropGcode(page);
-  await page.getByRole('button', { name: 'Open in full editor' }).click();
-  await expect(page).toHaveURL(/\/perihub$/);
+  await page.getByLabel('Focus').selectOption('general');
+  await expect(page.getByRole('button', { name: /^Model\b/ })).toBeVisible();
   await openSection(page, /^Discretization\b/);
   await expect(page.getByRole('spinbutton', { name: 'Sampling' })).toHaveValue('0.8');
+
+  await page.getByLabel('Focus').selectOption('am');
+  await expect(page.getByText('small.gcode').first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Recommended' })).toBeVisible();
   await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0);
+});
+
+test('starting an AM model asks before replacing an edited one', async ({ page }) => {
+  await mockBackend(page, true);
+  await page.goto('/perihub');
+  const finalTime = page.getByRole('spinbutton', { name: 'Final Time', exact: true });
+  await openSection(page, /^Solver\b/);
+  await finalTime.fill('0.123');
+  await finalTime.blur();
+  await page.getByLabel('Focus').selectOption('am');
+
+  page.once('dialog', (d) => d.dismiss());
+  await page.getByRole('button', { name: 'Start AM print model' }).click();
+  await openSection(page, /^Solver\b/);
+  await expect(finalTime).toHaveValue('0.123');
+
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Start AM print model' }).click();
+  await expect(page.locator('#am-process')).toBeVisible();
+  await expect(finalTime).not.toHaveValue('0.123');
+});
+
+test('a program dropped on a predefined AM example starts an own model', async ({ page }) => {
+  await mockUpload(page);
+  const uploads: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/files')) uploads.push(r.url());
+  });
+  await dropGcode(page);
+  // Same deck, but as the example the backend ships.
+  await page.evaluate(() =>
+    localStorage.setItem('selectedModel', '{"title":"PeriHub Logo","file":"PeriHubLogo"}')
+  );
+  await page.reload();
+  page.on('dialog', (d) => d.accept());
+  await page
+    .locator('input[type="file"][accept=".gcode,.src"]')
+    .setInputFiles('test/e2e/fixtures/small.gcode');
+  await expect.poll(() => uploads.length).toBe(2);
+  expect(uploads[1]).toContain('/workspaces/AmPrint/');
+});
+
+test('Basic hides unused sections and optional parameters, Expert shows them', async ({ page }) => {
+  await mockBackend(page, true);
+  await page.goto('/perihub');
+  const contact = page.getByRole('button', { name: /^Contact\b/ });
+  await expect(contact).toBeVisible();
+  await page.getByRole('button', { name: 'Basic' }).click();
+  await expect(contact).toHaveCount(0);
+
+  await openSection(page, /^Solver\b/);
+  const more = page.getByRole('button', { name: /^Show \d+ more$/ });
+  const before = await more.count();
+  expect(before).toBeGreaterThan(0);
+  await more.first().click();
+  await expect(more).toHaveCount(before - 1);
+
+  await page.getByRole('button', { name: 'Expert' }).click();
+  await expect(contact).toBeVisible();
+  await expect(more).toHaveCount(0);
 });
 
 // One results frame in the binary format of GET /results/points: uint32 header length, JSON header padded
@@ -165,6 +235,7 @@ function resultsFrame(variables: string[]) {
     JSON.stringify({
       count: 2,
       variables,
+      vectors: variables.filter((v) => v === 'Displacements'),
       number_of_steps: 3,
       min_value: 0,
       max_value: 1,
@@ -179,7 +250,7 @@ function resultsFrame(variables: string[]) {
   return Buffer.concat([length, header, body]);
 }
 
-async function openResults(page: Page, variables: string[]) {
+async function openResults(page: Page, variables: string[], focus = 'am') {
   const urls: string[] = [];
   await mockBackend(page, true);
   await page.route(/\/api\/workspaces\/.*\/status/, (route) =>
@@ -207,16 +278,19 @@ async function openResults(page: Page, variables: string[]) {
       }
     });
   });
-  await page.goto('/perihub');
+  await page.goto(`/perihub?focus=${focus}`);
   await page.getByRole('tab', { name: 'Results' }).click();
   return urls;
 }
 
-test('a result with a Layer field gets the layer slider, critical toggle and AM panel', async ({
+test('a result with a Layer field gets the layer slider, critical toggle and a Hot spots tab', async ({
   page
 }) => {
   const urls = await openResults(page, ['Temperature', 'Layer', 'Source_Line', 'HDT Critical']);
   const panel = page.getByTestId('am-results-panel');
+  const tab = page.getByRole('tab', { name: 'Hot spots' });
+  await expect(panel).toBeHidden(); // opening the results doesn't take the input deck / log away
+  await tab.click();
   await expect(panel).toBeVisible();
   await expect(panel.getByText('hot_spots.csv')).toBeVisible();
   await expect(panel.getByTestId('am-summary')).toHaveText(
@@ -229,20 +303,84 @@ test('a result with a Layer field gets the layer slider, critical toggle and AM 
     .poll(() => urls.some((u) => /range_variable=Layer/.test(u) && /range_min=2/.test(u)))
     .toBe(true);
 
-  await page.getByLabel('Critical nodes only').check();
+  await page.getByRole('button', { name: 'Critical nodes only' }).click();
   await expect.poll(() => urls.some((u) => /filter=HDT(\+|%20)Critical/.test(u))).toBe(true);
+
+  await page.getByRole('tab', { name: 'Jobs' }).click();
+  await expect(tab).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Input' })).toHaveAttribute('data-state', 'active');
+});
+
+test('3D view and Hot spots tab work together', async ({ page }) => {
+  const urls = await openResults(page, ['Temperature', 'Layer']);
+  await page.route(/\/api\/results\/.*history/, (route) =>
+    route.fulfill({ json: { times: [0, 1, 2], values: [300, 500, 400] } })
+  );
+  const panel = page.getByTestId('am-results-panel');
+  // The slider knows the layer count although the tab was never opened.
+  await page.getByLabel('Layers').selectOption('upTo');
+  await expect(page.locator('#results-layer')).toHaveAttribute('max', '2');
+
+  // A click in the plot filters the 3D view.
+  await page.getByRole('tab', { name: 'Hot spots' }).click();
+  await panel.locator('svg').first().hover();
+  const box = (await panel.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 60, box.y + box.height / 2);
+  await page.mouse.click(box.x + box.width - 60, box.y + box.height / 2);
+  await expect.poll(() => urls.some((u) => /range_min=2/.test(u))).toBe(true);
+  await expect(page.getByLabel('Layers')).toHaveValue('only');
+
+  // A click on a node opens the tab, also when the pane is collapsed.
+  await page.getByRole('tab', { name: 'Log' }).click();
+  await page.getByTitle('Collapse input/log panel').click();
+  const canvas = (await page
+    .locator('#ViewComp canvas')
+    .filter({ visible: true })
+    .first()
+    .boundingBox())!;
+  await expect(async () => {
+    for (const f of [0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7])
+      await page.mouse.click(canvas.x + canvas.width * f, canvas.y + canvas.height / 2);
+    await expect(panel).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await expect(page.getByRole('button', { name: 'Node temperature' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+});
+
+test('in the General focus a Layer result has the layer filter but no AM panel', async ({
+  page
+}) => {
+  const urls = await openResults(page, ['Temperature', 'Layer'], 'general');
+  await page.getByLabel('Layers').selectOption('only');
+  await page.locator('#results-layer').fill('150');
+  await expect.poll(() => urls.some((u) => /range_min=150/.test(u))).toBe(true);
+  await expect(page.getByTestId('am-results-panel')).toHaveCount(0);
 });
 
 test('a result without a Layer field looks like before', async ({ page }) => {
   const urls = await openResults(page, ['Displacements', 'Damage', 'Temperature']);
   await expect(page.locator('#results-variable')).toBeVisible();
+
+  // Axis only for vectors.
+  await expect(page.locator('#results-axis')).toBeVisible();
+  await page.locator('#results-variable').selectOption('Temperature');
+  await expect(page.locator('#results-axis')).toHaveCount(0);
+
+  // The colour range is set on the colour bar.
+  await page.getByRole('button', { name: 'Colour range' }).click();
+  await page.getByLabel('Max.').fill('42');
+  await expect.poll(() => urls.some((u) => /color_bar_max=42/.test(u))).toBe(true);
+  await page.getByRole('button', { name: 'Reset to auto' }).click();
+  await expect.poll(() => /color_bar_max/.test(urls.at(-1)!)).toBe(false);
   await expect(page.getByLabel('Layers')).toHaveCount(0);
-  await expect(page.getByLabel('Critical nodes only')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Critical nodes only' })).toHaveCount(0);
   await expect(page.getByTestId('am-results-panel')).toHaveCount(0);
   expect(urls.some((u) => u.includes('/am/report'))).toBe(false);
 });
 
-test('resizing across the 1024 px breakpoint keeps /am on its own deck', async ({ page }) => {
+test('resizing across the 1024 px breakpoint keeps the AM deck', async ({ page }) => {
   await mockUpload(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await dropGcode(page);
@@ -252,37 +390,4 @@ test('resizing across the 1024 px breakpoint keeps /am on its own deck', async (
   await openSection(page, /^Discretization\b/);
   await expect(page.getByRole('spinbutton', { name: 'Sampling' })).toHaveValue('0.8');
   await expect(page.getByText('small.gcode').first()).toBeVisible();
-  // /perihub's saved model is untouched.
-  expect(await page.evaluate(() => localStorage.getItem('modelData'))).not.toContain('"AmPrint"');
-  expect(await page.evaluate(() => localStorage.getItem('selectedModel'))).not.toContain('AmPrint');
-});
-
-test('/am and /perihub keep separate models', async ({ page }) => {
-  await mockBackend(page, true);
-  await page.goto('/perihub');
-
-  const finalTime = () => page.getByRole('spinbutton', { name: 'Final Time', exact: true });
-  // Each page remembers its open sections, so only click when the Solver section is collapsed.
-  const openSolver = async () => {
-    const header = page.getByRole('button', { name: /^Solver\b/ });
-    if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
-  };
-  await openSolver();
-  await finalTime().fill('0.123');
-  await finalTime().blur();
-
-  await page.locator('header nav a[href="/am"]').click();
-  await expect(page).toHaveURL(/\/am$/);
-  await openSolver();
-  await finalTime().fill('0.5');
-  await finalTime().blur();
-
-  await page.locator('header nav a[href="/perihub"]').click();
-  await expect(page).toHaveURL(/\/perihub$/);
-  await openSolver();
-  await expect(finalTime()).toHaveValue('0.123');
-
-  await page.locator('header nav a[href="/am"]').click();
-  await openSolver();
-  await expect(finalTime()).toHaveValue('0.5');
 });

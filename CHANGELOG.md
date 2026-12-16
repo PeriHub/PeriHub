@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 - Log view with autoscroll, jobs view with batch jobs
 - Expansions driven by the PeriLab input-deck schema: option lists, registered solvers and
   "Additional PeriLab parameters" (`npm run perilab-schema`)
+- Focus (use case) and Basic/Expert level in the workspace; focuses are self-contained modules in `src/lib/focus`
 - Materials library and shared model configs
 - G-code example and the PeriHub logo as the default model
 
@@ -26,7 +27,7 @@ All notable changes to this project will be documented in this file.
 
 **Additive manufacturing (enterprise, `additive` license feature)**
 
-- `/am` page: drop a G-code or KUKA (`.src`) program, toolpath preview, mesh and time step recommended from
+- Additive manufacturing focus (`/perihub?focus=am`): drop a G-code or KUKA (`.src`) program, toolpath preview, mesh and time step recommended from
   PeriLab's `/inspect` (needs PeriLab with `POST /inspect`)
 - `Simple` and `Goldak` processes, PLA/PETG/ABS material presets with HDT and HDT band starting values
 - KUKA programs as mesh files

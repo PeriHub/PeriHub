@@ -5,6 +5,8 @@ export interface ResultsFrame {
   /** One value per point. */
   values: Float32Array;
   variables: string[];
+  /** The variables with components (X/Y/Z/Magnitude). */
+  vectors: string[];
   numberOfSteps: number;
   minValue: number;
   maxValue: number;
@@ -24,6 +26,7 @@ export function parseResultsFrame(buffer: ArrayBuffer): ResultsFrame {
     points: new Float32Array(buffer, offset, 3 * count),
     values: new Float32Array(buffer, offset + 12 * count, count),
     variables: header.variables,
+    vectors: header.vectors ?? [],
     numberOfSteps: header.number_of_steps,
     minValue: header.min_value,
     maxValue: header.max_value,

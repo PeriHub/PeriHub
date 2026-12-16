@@ -1,11 +1,8 @@
-<!-- Left-column header of /am: drop a G-code / KUKA program, get recommended mesh settings,
-     pick the process and a material preset. Generate mesh (ModelActions) and Run (ViewActions)
-     are the same components /perihub uses. -->
+<!-- Input types of the AM focus, above the model toolbar: drop a G-code / KUKA program, get recommended mesh
+     settings, pick the process and a material preset. Only shown while the open model has an additive setup. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { storageKey } from '$lib/utils/storage-key';
-  import { goto } from '$app/navigation';
-  import { ExternalLink, FileUp } from 'lucide-svelte';
+  import { FileUp } from 'lucide-svelte';
   import { api } from '$lib/api/client';
   import { inspectToolpath, listLibraryItems } from '$lib/client';
   import type { Discretization, LibraryItemOut, Recommendation } from '$lib/client';
@@ -13,63 +10,62 @@
   import { viewStore } from '$lib/stores/view-store.svelte';
   import { bus } from '$lib/utils/bus';
   import { notify } from '$lib/utils/notify';
-  import {
-    amModelData,
-    applyPreset,
-    applyRecommendation,
-    changeProcess,
-    goldakDefaults
-  } from '$lib/utils/am-deck';
+  import { isPredefined } from '$lib/utils/modelSync';
+  import { applyPreset, applyRecommendation, changeProcess, goldakDefaults } from './am-deck';
   import { meshTypeFromFilename } from '$lib/utils/mesh-file';
-  import defaultModel from '../../../../backend/app/assets/default_model.json';
-  import ModelActions from '$lib/components/actions/ModelActions.svelte';
   import Select from '$lib/components/ui/Select.svelte';
   import Label from '$lib/components/ui/Label.svelte';
-  import Button from '$lib/components/ui/Button.svelte';
+  import type { SetupProps } from '../../types';
 
-  const AM_MODEL = { title: 'AM print', file: 'AmPrint' };
   type Process = 'Simple' | 'Goldak';
 
-  // The workspace itself is switched by routes/am/+page.svelte: this component is mounted once per layout
-  // branch in WorkspaceShell, so a viewport resize across the breakpoint destroys one instance after creating the next.
-  if (!modelStore.modelData.additive?.length) {
-    modelStore.selectedModel = { ...AM_MODEL };
-    modelStore.modelData = amModelData($state.snapshot(modelStore.modelData), 'Simple');
-  }
+  let { startModel }: SetupProps = $props();
 
   const model = $derived(modelStore.modelData.model);
   const process = $derived(
     (modelStore.modelData.additive?.[0]?.params?.['Additive Model'] as Process) ?? 'Simple'
   );
 
+  /** The program and the process change rebuild the deck, which would wreck a predefined example (e.g. the PeriHub
+   *  logo) and write into its folder: start an own model first. False if the user declined. */
+  async function ensureOwnModel(): Promise<boolean> {
+    return !(await isPredefined(modelStore.selectedModel.file)) || startModel();
+  }
+
   let dragOver = $state(false);
   let busy = $state(false);
   let fileInput = $state<HTMLInputElement>();
-  let recommendation = $state<Recommendation | null>(null);
   let presets = $state<LibraryItemOut[]>([]);
-  let presetId = $state('');
 
-  // Kept across reloads (like the deck itself): without them a process change after a reload loses Horizon etc.
-  const REC_KEY = storageKey('am', 'recommendation');
-  const PRESET_KEY = storageKey('am', 'presetId');
-  function remember() {
-    if (recommendation) localStorage.setItem(REC_KEY, JSON.stringify(recommendation));
-    else localStorage.removeItem(REC_KEY);
-    if (presetId) localStorage.setItem(PRESET_KEY, presetId);
-    else localStorage.removeItem(PRESET_KEY);
+  // What came from outside the deck, kept across reloads: a process change rebuilds the deck and re-applies it.
+  // Only valid for the model and program it was made for - the open model may change without this component.
+  interface Applied {
+    for: string;
+    recommendation: Recommendation | null;
+    presetId: string;
+  }
+  const APPLIED_KEY = 'am:applied';
+  const appliedFor = () => `${modelStore.selectedModel.file}/${model.meshFile ?? ''}`;
+  function loadApplied(): Applied | null {
+    try {
+      return JSON.parse(localStorage.getItem(APPLIED_KEY) ?? 'null');
+    } catch {
+      return null;
+    }
+  }
+  let applied = $state.raw(loadApplied());
+  const current = $derived(applied?.for === appliedFor() ? applied : null);
+  const recommendation = $derived(current?.recommendation ?? null);
+  const presetId = $derived(current?.presetId ?? '');
+  function remember(change: Partial<Omit<Applied, 'for'>>) {
+    applied = { recommendation, presetId, ...change, for: appliedFor() };
+    localStorage.setItem(APPLIED_KEY, JSON.stringify(applied));
   }
   function forget() {
-    recommendation = null;
-    presetId = '';
-    remember();
+    applied = null;
+    localStorage.removeItem(APPLIED_KEY);
   }
   onMount(() => {
-    try {
-      recommendation = JSON.parse(localStorage.getItem(REC_KEY) ?? 'null');
-    } catch {
-      recommendation = null;
-    }
-    presetId = localStorage.getItem(PRESET_KEY) ?? '';
     // "Reset to model defaults" rebuilds the deck without them.
     bus.on('resetData', forget);
     return () => bus.off('resetData', forget);
@@ -99,6 +95,10 @@
       return;
     }
     busy = true;
+    if (!(await ensureOwnModel())) {
+      busy = false;
+      return;
+    }
     try {
       const { file: name } = modelStore.selectedModel;
       const folder = model.modelFolderName;
@@ -121,9 +121,8 @@
       const result = await inspectToolpath({
         requestBody: { model_name: name, model_folder_name: folder, file_name: file.name }
       });
-      recommendation = result.recommendation;
-      remember();
-      applyRecommendation(modelStore.modelData, recommendation, currentPreset());
+      remember({ recommendation: result.recommendation });
+      applyRecommendation(modelStore.modelData, result.recommendation, currentPreset());
       viewStore.toolpath = (result.info.paths as typeof viewStore.toolpath) ?? null;
       bus.emit('getStatus' as never);
     } catch (error) {
@@ -133,8 +132,7 @@
   }
 
   function selectPreset(id: string) {
-    presetId = id;
-    remember();
+    remember({ presetId: id });
     const item = currentPreset();
     if (!item) return;
     applyPreset(modelStore.modelData, item);
@@ -147,26 +145,18 @@
   }
 
   // The process changes the additive entry; rebuild the deck, then re-apply what came from outside it.
-  function selectProcess(next: Process) {
+  async function selectProcess(select: HTMLSelectElement) {
+    const next = select.value as Process;
+    if (!(await ensureOwnModel())) {
+      select.value = process;
+      return;
+    }
     modelStore.modelData = changeProcess(
       $state.snapshot(modelStore.modelData),
       next,
       recommendation ? $state.snapshot(recommendation) : null,
       currentPreset()
     );
-  }
-
-  function openInFullEditor() {
-    const stored = localStorage.getItem('modelData');
-    if (
-      stored &&
-      stored !== JSON.stringify(defaultModel) &&
-      !confirm('This replaces the model in the PeriHub editor. Continue?')
-    ) {
-      return;
-    }
-    modelStore.copyTo('');
-    goto('/perihub');
   }
 </script>
 
@@ -218,7 +208,7 @@
       <Select
         id="am-process"
         value={process}
-        onchange={(e) => selectProcess((e.currentTarget as HTMLSelectElement).value as Process)}
+        onchange={(e) => selectProcess(e.currentTarget as HTMLSelectElement)}
       >
         <option value="Simple">Simple</option>
         <option value="Goldak">Goldak</option>
@@ -238,11 +228,4 @@
       </Select>
     </div>
   </div>
-
-  <Button variant="ghost" size="sm" onclick={openInFullEditor}>
-    <ExternalLink class="h-4 w-4" />
-    Open in full editor
-  </Button>
 </div>
-
-<ModelActions />

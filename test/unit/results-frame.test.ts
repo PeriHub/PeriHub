@@ -17,7 +17,8 @@ describe('parseResultsFrame', () => {
   it('reads header and float arrays', () => {
     const frame = parseResultsFrame(
       encode([0, 1, 2, 3, 4, 5], [0.5, -1], {
-        variables: ['Damage'],
+        variables: ['Damage', 'Forces'],
+        vectors: ['Forces'],
         number_of_steps: 7,
         min_value: -1,
         max_value: 0.5,
@@ -26,7 +27,8 @@ describe('parseResultsFrame', () => {
     );
     expect(Array.from(frame.points)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(Array.from(frame.values)).toEqual([0.5, -1]);
-    expect(frame.variables).toEqual(['Damage']);
+    expect(frame.variables).toEqual(['Damage', 'Forces']);
+    expect(frame.vectors).toEqual(['Forces']);
     expect(frame.numberOfSteps).toBe(7);
     expect(frame.time).toBe(0.25);
   });
