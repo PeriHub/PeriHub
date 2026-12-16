@@ -20,6 +20,8 @@
     class: className = ''
   }: Props = $props();
 
+  // Prism's colours need a dark background, so this stays dark in light mode too; in dark mode it blends in with the
+  // page (`!`: Prism sets its own background outside Tailwind's layers).
   const highlighted = $derived(
     Prism.highlight(value ?? '', Prism.languages[language] ?? Prism.languages.javascript!, language)
   );
@@ -34,7 +36,7 @@
 
 {#if editable}
   <div
-    class="border-border grid min-h-[200px] w-full grid-cols-1 overflow-auto rounded-md border bg-[#2d2d2d] text-white {className}"
+    class="border-border dark:bg-background! grid min-h-[200px] w-full grid-cols-1 overflow-auto rounded-md border bg-[#2d2d2d] text-white scheme-dark {className}"
   >
     <!-- The trailing space keeps a final empty line as tall as in the textarea. -->
     <!-- eslint-disable-next-line svelte/no-at-html-tags -->
@@ -49,7 +51,7 @@
   </div>
 {:else}
   <pre
-    class="language-{language} border-border font-code min-h-[200px] w-full overflow-auto rounded-md border bg-[#2d2d2d] p-3 text-sm {className}">
+    class="language-{language} border-border font-code dark:bg-background! min-h-[200px] w-full overflow-auto rounded-md border bg-[#2d2d2d] p-3 text-sm scheme-dark {className}">
   <!-- eslint-disable-next-line svelte/no-at-html-tags -->
    <code>{@html highlighted}</code></pre>
 {/if}

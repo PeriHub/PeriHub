@@ -19,6 +19,7 @@
 
   $effect(() => {
     void viewStore.logOutput;
+    void viewStore.logStatus; // its banner makes the log shorter
     // A hidden tab can't scroll, so also catch up when the Log tab is shown.
     if (viewStore.textId !== 'log' || !follow || !panel) return;
     tick().then(() => {
@@ -28,7 +29,7 @@
   });
 </script>
 
-<div class="flex h-full flex-col overflow-y-auto" bind:this={panel} onscrollcapture={onScroll}>
+<div class="flex h-full flex-col overflow-hidden" bind:this={panel} onscrollcapture={onScroll}>
   {#if viewStore.logStatus === 'waiting' && !hasLog}
     <div class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       <LoaderCircle class="text-primary h-10 w-10 animate-spin" />
@@ -52,6 +53,12 @@
         <p class="text-destructive text-xs">{viewStore.logStatusMessage}</p>
       </div>
     {/if}
-    <CodeBlock bind:value={viewStore.logOutput} editable={false} class="min-h-full flex-1" />
+    <!-- One scrollbar: the <pre> fills the panel exactly and wraps. `!` because Prism's theme sets a margin and
+         white-space itself, outside Tailwind's layers. -->
+    <CodeBlock
+      bind:value={viewStore.logOutput}
+      editable={false}
+      class="m-0! min-h-0! flex-1 rounded-none! border-0! wrap-break-word whitespace-pre-wrap! [&>code]:whitespace-pre-wrap!"
+    />
   {/if}
 </div>

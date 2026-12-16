@@ -4,5 +4,9 @@
 </script>
 
 <div class="h-full overflow-y-auto">
-  <CodeBlock bind:value={viewStore.textOutput} language="yaml" class="min-h-full" />
+  <CodeBlock
+    bind:value={viewStore.textOutput}
+    language="yaml"
+    class="min-h-full rounded-none! border-0!"
+  />
 </div>
