@@ -1,0 +1,11 @@
+# Context of the frontend image (the backend builds from ./backend).
+.git
+.env
+node_modules
+.svelte-kit
+dist
+playwright-report
+test-results
+# Simulation data is large and partly root-only; the frontend imports just this one file.
+backend
+!backend/app/assets/default_model.json

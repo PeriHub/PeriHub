@@ -46,7 +46,7 @@ services:
       - 8080:80
 
   perilab:
-    image: perihub/perilab:3.0.0
+    image: perihub/perilab:latest
     container_name: perihub_perilab
     shm_size: 2gb # MPI runs (num_procs > 1); Docker's 64 MB default makes /health report "degraded"
     environment:
