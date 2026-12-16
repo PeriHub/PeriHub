@@ -1,30 +1,47 @@
 ---
 layout: default
-title: Modelview
+title: 3D views
 parent: Output
 nav_order: 2
 ---
 
-# Model view
+# 3D views
 
-The model view renders your simulation in 3-D. You can switch between several
-views depending on what you want to look at.
+The **Model** and **Results** tabs show your part as points in 3D. Drag to rotate, scroll
+to zoom and right-drag to move.
 
-- **Model view** — the starting point for every model. It shows the geometry and
-  the blocks (regions) you defined, each block colored differently so you can see
-  how the part is split up.
+## Model
 
-- **VTK view** — the full mesh of points and bonds that the solver actually
-  computes with. Points are colored by which block they belong to, and you can
-  adjust the size and density of the points to inspect the mesh closely. After a
-  run you can use this view to spot a crack — the broken bonds show up as gaps.
+The points of the generated mesh, colored by block. Use it to check the mesh before you
+run the simulation.
 
-- **Plotly view** — a simpler, web-based version of the same data, handy for a
-  quick check without loading the heavier 3-D view.
+![The mesh of the dogbone, colored by block](../assets/images/output_model.png)
 
-Use your mouse to navigate: **drag to rotate**, **scroll to zoom**, and
-**right-drag to pan**.
+**Radius** sets the size of the points. **Resolution** makes them rounder, which is slower
+for large models.
 
-| Model view | VTK view |
-| :--------: | :------: |
-| ![drawing](../assets/images/modelView1.PNG) | ![drawing](../assets/images/modelView2.PNG) |
+## Results
+
+The points colored by a result, such as damage or displacement.
+
+![Damage in the dogbone](../assets/images/firstSimulation_damage.png)
+
+- **Value:** choose it at the top left. For values with a direction, choose **X**, **Y**,
+  **Z** or **Magnitude** next to it.
+- **Time:** drag the slider at the bottom or press **Play**.
+- **Colors:** click the color bar to set its smallest and largest value. Otherwise they fit
+  the step you see.
+- **Camera:** the buttons at the top right reload the results, reset the view, look from a
+  fixed direction and save a picture.
+
+The gear button has the other options:
+
+| Option                  | What it does                                                              |
+| ----------------------- | ------------------------------------------------------------------------- |
+| **Filter**              | Shows only points where this value isn't zero, for example damaged ones.  |
+| **Displacement factor** | Exaggerates the movement, so that small deformations become visible.      |
+| **Node size**           | Size of the points.                                                       |
+| **Resolution**          | How round the points are.                                                 |
+| **Background**          | Background color.                                                         |
+
+A dot on the gear button means that a filter is on and some points may be hidden.

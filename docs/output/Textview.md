@@ -1,27 +1,26 @@
 ---
 layout: default
-title: Textview
+title: Input deck and log
 parent: Output
 nav_order: 2
 ---
 
-# Text view
+# Input deck and log
 
-The **Text view** shows machine-readable text, in two different modes.
+The panel at the bottom right has two tabs.
 
-- **Input file** — the input deck for your simulation, a text file that lists
-  everything the solver needs. PeriHub writes this file for you from the settings
-  in the Setup panel, but you can also open it here and edit it directly if you
-  prefer to work with the raw file. Uploading your own input deck works the same
-  way.
+## Input
 
-- **Log file** — the record of what your simulation did while it ran. A running
-  job updates the log live, so you can watch progress or diagnose a problem as it
-  happens. You can fetch the log automatically or on demand.
+The input deck: the file that tells PeriLab what to simulate. PeriHub writes it when you
+press **Generate mesh**. You can edit it here by hand and keep your changes with **Save**.
 
-Use the text view to inspect exactly what will be run, and to read the results
-and any messages the solver prints.
+> Generating again replaces the input deck, including your changes.
 
-| Input file | Log file |
-| :--------: | :------: |
-| ![drawing](../assets/images/textView1.PNG) | ![drawing](../assets/images/textView2.PNG) |
+## Log
+
+What PeriLab reports while the simulation runs. **Debug** adds more detail.
+
+![The log of a finished simulation](../assets/images/output_log.png)
+
+A successful run ends with `PeriLab finished` and `status=completed`. If something went
+wrong, look for lines that start with `[Error]`.
