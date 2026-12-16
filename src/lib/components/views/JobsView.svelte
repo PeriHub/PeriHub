@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Download, Pencil, Trash2, X } from 'lucide-svelte';
+  import { Download, FolderOpen, Trash2, X } from 'lucide-svelte';
   import { onMount, onDestroy } from 'svelte';
   import { Dialog } from 'bits-ui';
   import { defaultStore } from '$lib/stores/default-store.svelte';
@@ -7,6 +7,7 @@
   import { viewStore } from '$lib/stores/view-store.svelte';
   import { bus } from '$lib/utils/bus';
   import { notify } from '$lib/utils/notify';
+  import { confirmReplaceModel } from '$lib/utils/modelSync';
   import { isCurrentShape } from '$lib/utils/model-shape';
   import { downloadFile } from '$lib/utils/download';
   import { api } from '$lib/api/client';
@@ -113,7 +114,9 @@
 
   // Loads everything of the run: its config into the editor, its log, the input deck it was started with and
   // its results.
-  async function editRun(run: RunStatus) {
+  async function openRun(run: RunStatus) {
+    const replaces = run.model && isCurrentShape(run.model);
+    if (replaces && !confirmReplaceModel(runs.map((r) => r.model))) return;
     selectRun(run);
     if (!run.model) {
       notify.negative(`No saved config for ${run.model_name} / ${run.model_folder_name}`);
@@ -124,6 +127,7 @@
         ...$state.snapshot(run.model as ModelData),
         model: { ...(run.model as ModelData).model, modelFolderName: run.model_folder_name }
       };
+      modelStore.pristine = JSON.stringify(modelStore.modelData);
       modelStore.modelDataFile = run.model_name;
       try {
         modelStore.modelParams = await getPerihubModelParams({ modelName: run.model_name });
@@ -155,6 +159,16 @@
         notify.apiError(error);
       });
     if (!isActive(run) && run.results) viewStore.viewId = 'results';
+  }
+
+  const canOpen = (run: RunStatus) => !run.files_missing || !!run.model;
+
+  // Mouse shortcut for the row's Open button (which is the keyboard way). Not for the action buttons (a disabled one
+  // lets the click through to its cell) and not at the end of selecting text, e.g. to copy the job ID.
+  function onRowClick(event: MouseEvent, run: RunStatus) {
+    if ((event.target as Element).closest('[data-actions]')) return;
+    if (!canOpen(run) || window.getSelection()?.toString()) return;
+    openRun(run);
   }
 
   // The run's whole result folder (results, log, input deck) as a zip.
@@ -285,7 +299,12 @@
               </thead>
               <tbody>
                 {#each subRuns as run (run.id)}
-                  <tr class="border-border hover:bg-muted/50 border-b">
+                  <tr
+                    class="border-border hover:bg-muted/50 border-b {canOpen(run)
+                      ? 'cursor-pointer'
+                      : ''}"
+                    onclick={(e) => onRowClick(e, run)}
+                  >
                     <td class="w-28 px-3 py-2">
                       <span
                         class="rounded-full px-2 py-0.5 text-xs font-medium {statusClass[
@@ -323,15 +342,15 @@
                     <td class="px-3 py-2 font-mono text-xs" title={`Run ${run.id}`}>
                       {run.perilab_job_id ?? '–'}
                     </td>
-                    <td class="px-3 py-2 text-right whitespace-nowrap">
+                    <td class="cursor-default px-3 py-2 text-right whitespace-nowrap" data-actions>
                       <Button
                         variant="ghost"
                         size="icon"
-                        disabled={run.files_missing && !run.model}
-                        onclick={() => editRun(run)}
-                        title="Open config, log, input and results"
+                        disabled={!canOpen(run)}
+                        onclick={() => openRun(run)}
+                        title="Open job: config, log, input and results"
                       >
-                        <Pencil class="h-4 w-4" />
+                        <FolderOpen class="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"

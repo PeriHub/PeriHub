@@ -198,3 +198,51 @@ test('a saved model and dark mode load without rebuilding the page or a light fl
   await expect(page.getByRole('group', { name: 'Level of detail' })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('clicking a job opens it, asking before it replaces an edited model', async ({ page }) => {
+  const model = { ...defaultModel, solvers: structuredClone(defaultModel.solvers) };
+  (model.solvers[0]!.params as Record<string, unknown>)['Final Time'] = 0.5;
+  await page.route('**/api/jobs/runs', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'run-1',
+          perilab_job_id: 'job-1',
+          model_name: 'PeriHubLogo',
+          model_folder_name: 'Default',
+          status: 'done',
+          model
+        }
+      ]
+    })
+  );
+  await page.goto('/perihub');
+  const finalTime = page.getByRole('spinbutton', { name: 'Final Time', exact: true });
+  await page.getByRole('button', { name: /^Solver\b/ }).click();
+  await finalTime.fill('0.123');
+  await finalTime.blur();
+  await page.getByRole('tab', { name: 'Jobs' }).click();
+  const job = page.getByRole('cell', { name: 'job-1' });
+
+  // The row's other buttons don't open it.
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+  await expect(finalTime).toHaveValue('0.123');
+
+  page.once('dialog', (d) => d.dismiss());
+  await job.click();
+  await expect(finalTime).toHaveValue('0.123');
+
+  page.once('dialog', (d) => d.accept());
+  await job.click();
+  await expect(finalTime).toHaveValue('0.5');
+  await expect(page.getByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true');
+
+  // Unchanged since it was opened: no question (an unexpected dialog would be dismissed and not open it).
+  let asked = false;
+  page.once('dialog', (d) => ((asked = true), d.dismiss()));
+  await page.getByRole('tab', { name: 'Input' }).click();
+  await job.click();
+  await expect(page.getByRole('tab', { name: 'Log' })).toHaveAttribute('aria-selected', 'true');
+  expect(asked).toBe(false);
+});

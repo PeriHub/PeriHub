@@ -45,6 +45,25 @@ export async function isPredefined(modelFile: string): Promise<boolean> {
   }
 }
 
+// Comparable JSON: the backend may order keys differently and fill unset fields with null.
+const canonical = (value: unknown) =>
+  JSON.stringify(value, (_key, v) => {
+    if (v === null) return undefined;
+    if (typeof v !== 'object' || Array.isArray(v)) return v;
+    return Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)));
+  });
+
+/** Asks before the open model is replaced, unless nothing would be lost: it is unchanged since it was loaded, or equal
+ *  to one of `savedModels`. Returns false if the user declined. */
+export function confirmReplaceModel(savedModels: unknown[] = []): boolean {
+  if (JSON.stringify(modelStore.modelData) === modelStore.pristine) return true;
+  const open = canonical(modelStore.modelData);
+  return (
+    savedModels.some((saved) => canonical(saved) === open) ||
+    confirm('This replaces the open model. Save it as JSON first if you want to keep it. Continue?')
+  );
+}
+
 /**
  * True when modelData/modelParams weren't fetched for `modelFile` yet - i.e.
  * this is the first visit ever (nothing cached), or localStorage's
