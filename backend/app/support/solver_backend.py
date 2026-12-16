@@ -33,6 +33,7 @@ from .deck_guard import check_input_deck
 from .file_handler import FileHandler, safe_segment
 from .globals import (
     external_perilab_url,
+    local_perilab_api_token,
     local_perilab_api_url,
     log,
     solver_backend_kind,
@@ -234,10 +235,22 @@ def run_result_dir(run_id: str) -> str:
     return os.path.join(FileHandler.get_local_simulation_path(), "_runs", safe_segment(run_id))
 
 
+def _link_file(source: str, link: str) -> None:
+    """Symlink, or a hard link where those need special rights (Windows without developer mode), or a copy where the
+    file system has neither. ponytail: a copy of a file that is still being written stays as it was."""
+    try:
+        os.symlink(os.path.relpath(source, os.path.dirname(link)), link)
+    except OSError:
+        try:
+            os.link(source, link)
+        except OSError:
+            shutil.copy2(source, link)
+
+
 def collect_batch_results(backend: SolverBackend, run_id: str, job_ids: list[str], variants: list[str], finished: bool):
     """Merges the jobs of a batch run into run_result_dir. Output names are unique per variant ("_<n>" suffix) and the
     shared inputs (mesh, deviations JSON) are identical in every job, so the first copy of a name wins. Local jobs are
-    symlinked from the shared volume; external ones are downloaded, but only the default deck's ("-1") Exodus file:
+    linked from the shared volume; external ones are downloaded, but only the default deck's ("-1") Exodus file:
     one per sample would be ~20 MB each. ponytail: sample Exodus files can't be viewed then - fetch on demand if
     needed."""
     folder = run_result_dir(run_id)
@@ -248,7 +261,7 @@ def collect_batch_results(backend: SolverBackend, run_id: str, job_ids: list[str
             for name in os.listdir(source) if os.path.isdir(source) else []:
                 link = os.path.join(folder, name)
                 if not os.path.lexists(link):
-                    os.symlink(os.path.relpath(os.path.join(source, name), folder), link)
+                    _link_file(os.path.join(source, name), link)
         else:
             state_path = f"{folder}.{job_id}.json"
             try:
@@ -306,4 +319,5 @@ def get_solver_backend(solver: str | None = None, user_id: str | None = None) ->
         if url:
             return PeriLabSolverBackend(url, shares_local_filesystem=False)
         log.warning("External PeriLab requested but EXTERNAL_PERILAB_URL is not set; falling back to local")
-    return PeriLabSolverBackend(local_perilab_api_url, shares_local_filesystem=True)
+    client = PeriLabApiClient(local_perilab_api_url, token=local_perilab_api_token)
+    return PeriLabSolverBackend(local_perilab_api_url, shares_local_filesystem=True, client=client)

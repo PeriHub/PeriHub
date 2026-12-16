@@ -49,6 +49,8 @@ interface PublicConfigResponse {
  * app crashing.
  */
 export const publicConfig = {
+  // The desktop app: one local account, so nothing about accounts, teams or sharing is shown.
+  desktop: false,
   guestAccess: false,
   guestLimits: null as GuestLimits | null,
   // Default true: if the config can't be loaded, offer signup and let the backend answer.
@@ -81,6 +83,7 @@ export async function loadPublicConfig(): Promise<void> {
       throw new Error(`GET /config/public -> HTTP ${response.status}`);
     }
     const data = (await response.json()) as PublicConfigResponse;
+    publicConfig.desktop = data.deployment_mode === 'desktop';
     publicConfig.guestAccess = data.guest_access ?? false;
     publicConfig.guestLimits = data.guest_limits ?? null;
     publicConfig.signupOpen = data.signup_open ?? true;

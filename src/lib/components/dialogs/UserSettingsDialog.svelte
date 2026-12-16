@@ -114,42 +114,44 @@
         </Dialog.Close>
       </div>
 
-      <!-- Profile -->
-      <div class="flex items-center gap-3">
-        <div
-          class="bg-primary/15 text-primary flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-base font-semibold"
-        >
-          {#if defaultStore.useGravatar}
-            <img
-              src={defaultStore.gravatarUrl}
-              alt="User avatar"
-              class="h-full w-full object-cover"
-            />
-          {:else}
-            <User class="h-6 w-6" />
-          {/if}
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
-            <span class="truncate font-medium">
-              {profile?.display_name ?? defaultStore.username}
-            </span>
-            {#if profile}
-              <span class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs">
-                {profile.role}
-              </span>
+      {#if !publicConfig.desktop}
+        <!-- Profile -->
+        <div class="flex items-center gap-3">
+          <div
+            class="bg-primary/15 text-primary flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-base font-semibold"
+          >
+            {#if defaultStore.useGravatar}
+              <img
+                src={defaultStore.gravatarUrl}
+                alt="User avatar"
+                class="h-full w-full object-cover"
+              />
+            {:else}
+              <User class="h-6 w-6" />
             {/if}
           </div>
-          {#if profile?.email}
-            <div class="text-muted-foreground truncate text-sm">{profile.email}</div>
-          {/if}
-          {#if profile}
-            <div class="text-muted-foreground text-xs">
-              {providerLabel[profile.auth_provider] ?? profile.auth_provider}
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="truncate font-medium">
+                {profile?.display_name ?? defaultStore.username}
+              </span>
+              {#if profile}
+                <span class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs">
+                  {profile.role}
+                </span>
+              {/if}
             </div>
-          {/if}
+            {#if profile?.email}
+              <div class="text-muted-foreground truncate text-sm">{profile.email}</div>
+            {/if}
+            {#if profile}
+              <div class="text-muted-foreground text-xs">
+                {providerLabel[profile.auth_provider] ?? profile.auth_provider}
+              </div>
+            {/if}
+          </div>
         </div>
-      </div>
+      {/if}
 
       {#if authStore.isGuest}
         <div class="bg-warning/20 text-warning-foreground mt-3 rounded-md px-3 py-2 text-sm">
@@ -204,13 +206,15 @@
       </section>
 
       {#if authStore.authenticated && !authStore.isGuest}
-        <ApiKeysSection />
+        {#if !publicConfig.desktop}
+          <ApiKeysSection />
+        {/if}
         {#if publicConfig.clusterSolver}
           <ClusterSection />
         {/if}
       {/if}
 
-      {#if profile && profile.auth_provider !== 'guest'}
+      {#if profile && profile.auth_provider !== 'guest' && !publicConfig.desktop}
         <AccountSection {profile} />
       {/if}
 
@@ -223,7 +227,7 @@
         </dl>
       </section>
 
-      {#if authStore.authenticated && !authStore.isGuest}
+      {#if authStore.authenticated && !authStore.isGuest && !publicConfig.desktop}
         <div class="border-border mt-4 flex justify-end border-t pt-4">
           <Button variant="outline" onclick={() => authStore.logout()}>
             <LogOut class="h-4 w-4" />

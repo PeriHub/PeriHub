@@ -13,7 +13,7 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
-from ..support.globals import log
+from ..support.globals import log, simulations_dir
 
 
 def safe_segment(name: str) -> str:
@@ -35,10 +35,8 @@ class FileHandler:
     def get_local_simulation_path():
         """doc"""
 
-        path = os.path.join(str(Path(__file__).parent.parent.resolve()), "simulations")
-        if not os.path.exists(path):
-            os.mkdir(path)
-        return path
+        os.makedirs(simulations_dir, exist_ok=True)
+        return simulations_dir
 
     @staticmethod
     def get_local_user_path(username):

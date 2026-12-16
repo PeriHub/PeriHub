@@ -70,3 +70,16 @@ def test_unknown_job_is_lost(monkeypatch):
     monkeypatch.setattr(requests, "request", lambda *a, **kw: response)
     job = PeriLabApiClient("http://perilab").get_job("x")
     assert job.status == "lost" and job.is_failed and not job.is_active
+
+
+def test_token_goes_to_the_local_solver_only(monkeypatch):
+    from backend.app.support import solver_backend
+
+    sent = []
+    response = type("R", (), {"status_code": 200, "json": lambda self: []})()
+    monkeypatch.setattr(requests, "request", lambda *_a, headers, **_k: sent.append(headers) or response)
+    monkeypatch.setattr(solver_backend, "local_perilab_api_token", "secret")
+    monkeypatch.setattr(solver_backend, "_external_perilab_url", lambda: "http://external")
+    solver_backend.get_solver_backend("local").client().list_files("j")
+    solver_backend.get_solver_backend("external").client().list_files("j")
+    assert sent == [{"X-PeriLab-Token": "secret"}, {}]

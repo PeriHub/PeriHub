@@ -2,6 +2,7 @@
   import { Dialog } from 'bits-ui';
   import { Plus, Trash2 } from 'lucide-svelte';
   import { authStore } from '$lib/stores/auth-store.svelte';
+  import { publicConfig } from '$lib/config';
   import { notify } from '$lib/utils/notify';
   import { isCurrentShape } from '$lib/utils/model-shape';
   import {
@@ -127,8 +128,9 @@
         Materials
       </h1>
       <p class="text-muted-foreground mt-3 text-balance">
-        Your material library. Materials are private until you share them with a team, your
-        organization or everyone, and can be loaded into a model in the editor's Material section.
+        Your material library. {#if !(authStore.ready && publicConfig.desktop)}Materials are private
+          until you share them with a team, your organization or everyone.{/if} They can be loaded into
+        a model in the editor's Material section.
       </p>
     </header>
 
@@ -174,10 +176,10 @@
                     : 'hover:border-primary border-transparent'}"
                 >
                   <span class="group-hover:text-primary font-medium">{m.name}</span>
-                  <span class="text-muted-foreground block text-xs">
-                    {VISIBILITY_LABELS[m.visibility] ?? m.visibility}
-                    {#if !m.can_edit || m.visibility === 'private'}· {m.owner_name}{/if}
-                  </span>
+                  {#if !publicConfig.desktop}<span class="text-muted-foreground block text-xs">
+                      {VISIBILITY_LABELS[m.visibility] ?? m.visibility}
+                      {#if !m.can_edit || m.visibility === 'private'}· {m.owner_name}{/if}
+                    </span>{/if}
                 </button>
               </li>
             {/each}
@@ -191,7 +193,7 @@
                 <h2 id="material-heading" class="text-2xl font-semibold tracking-tight">
                   {creating ? 'New material' : selected?.name}
                 </h2>
-                {#if selected}
+                {#if selected && !publicConfig.desktop}
                   <p class="text-muted-foreground mt-1 text-sm">
                     Owner: {selected.owner_name}{editable ? '' : ' · read only'}
                   </p>
@@ -215,28 +217,28 @@
 
             <!-- Native disabled fieldset: everything inside is read only for materials you can't edit. -->
             <fieldset disabled={!editable} class="mt-6 space-y-6">
-              <div class="flex flex-wrap items-end gap-3">
-                <div class="space-y-1">
-                  <Label for="mat-visibility">Sharing</Label>
-                  <Select id="mat-visibility" class="w-48" bind:value={visibility}>
-                    {#each Object.entries(VISIBILITY_LABELS) as [value, label] (value)}
-                      <option {value} disabled={value === 'team' && teams.length === 0}
-                        >{label}</option
-                      >
-                    {/each}
-                  </Select>
-                </div>
-                {#if visibility === 'team'}
+              {#if !publicConfig.desktop}<div class="flex flex-wrap items-end gap-3">
                   <div class="space-y-1">
-                    <Label for="mat-team">Team</Label>
-                    <Select id="mat-team" class="w-56" bind:value={teamId}>
-                      {#each teams as team (team.id)}
-                        <option value={team.id}>{team.name}</option>
+                    <Label for="mat-visibility">Sharing</Label>
+                    <Select id="mat-visibility" class="w-48" bind:value={visibility}>
+                      {#each Object.entries(VISIBILITY_LABELS) as [value, label] (value)}
+                        <option {value} disabled={value === 'team' && teams.length === 0}
+                          >{label}</option
+                        >
                       {/each}
                     </Select>
                   </div>
-                {/if}
-              </div>
+                  {#if visibility === 'team'}
+                    <div class="space-y-1">
+                      <Label for="mat-team">Team</Label>
+                      <Select id="mat-team" class="w-56" bind:value={teamId}>
+                        {#each teams as team (team.id)}
+                          <option value={team.id}>{team.name}</option>
+                        {/each}
+                      </Select>
+                    </div>
+                  {/if}
+                </div>{/if}
 
               <div class="border-border space-y-3 rounded-md border p-4">
                 <MaterialEditor bind:material={draft} idPrefix="lib-mat" />

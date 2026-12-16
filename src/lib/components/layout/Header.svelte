@@ -23,6 +23,7 @@
   import { getLicenseStatus } from '$lib/client';
   import { authStore } from '$lib/stores/auth-store.svelte';
   import { leaveGuestSession } from '$lib/auth/oauth';
+  import { publicConfig } from '$lib/config';
   import UserSettingsDialog from '$lib/components/dialogs/UserSettingsDialog.svelte';
   import PlanDialog from '$lib/components/dialogs/PlanDialog.svelte';
 
@@ -34,7 +35,9 @@
     { href: '/tools', label: 'Tools' },
     { href: '/publications', label: 'Publications' },
     // Only hides the link - the /admin endpoints enforce the role.
-    ...(authStore.role === 'admin' ? [{ href: '/admin', label: 'Admin' }] : [])
+    ...(authStore.role === 'admin' && !publicConfig.desktop
+      ? [{ href: '/admin', label: 'Admin' }]
+      : [])
   ]);
 
   // External/secondary links, consolidated into one menu instead of four

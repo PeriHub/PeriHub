@@ -5,6 +5,7 @@ import os
 
 import pytest
 
+from backend.app.routers.upload import _is_text_or_exodus
 from backend.app.support.file_handler import FileHandler, safe_segment
 
 
@@ -106,3 +107,18 @@ def test_results_reject_traversal(client, sim_dir, url):
     r = client.get(url, headers=auth)
 
     assert r.status_code == 400, r.text
+
+
+@pytest.mark.parametrize(
+    "head, accepted",
+    [
+        ("header: x y block_id volume\n1 2 1 0.5 ä".encode(), True),
+        (b"CDF\x02\x00\x00", True),
+        (b"\x89HDF\r\n\x1a\n\x00", True),
+        (b"MZ\x90\x00\x03", False),
+        (b"\x89PNG\r\n\x1a\n\x00", False),
+        (b"PK\x03\x04\x14\x00", False),
+    ],
+)
+def test_upload_takes_text_and_exodus_only(head, accepted):
+    assert _is_text_or_exodus(head) is accepted

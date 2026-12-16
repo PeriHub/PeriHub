@@ -8,11 +8,18 @@ Phase 1. ponytail: one process-wide lock, reads queue up behind each other; a pr
 """
 
 import functools
+import os
 import threading
 
+import netCDF4
 from exodusreader import exodusreader
 
 lock = threading.RLock()
+
+if os.name == "nt":
+    # netCDF4 passes paths as UTF-8 but the C library reads them in the system code page: no file below e.g.
+    # C:\Users\Jürgen would open. ponytail: characters outside that code page (Chinese on a German Windows) still fail.
+    netCDF4.Dataset = functools.partial(netCDF4.Dataset, encoding="mbcs")
 
 
 def _locked(read):

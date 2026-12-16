@@ -22,12 +22,13 @@ from pathlib import Path
 
 import yaml
 
+from ..globals import own_models_dir
 from . import model_api, shapes
 from .model_api import PeriHubModel
 from .yaml_model import ModelSpecError, model_class, requirements
 
 APP_DIR = Path(__file__).resolve().parent.parent.parent
-MODEL_DIRS = {"built_in": APP_DIR / "models", "own": APP_DIR / "own_models"}
+MODEL_DIRS = {"built_in": APP_DIR / "models", "own": Path(own_models_dir)}
 LEGACY_MESSAGE = "legacy model format (Valves/main) — see docs/OwnModels.md to convert it"
 
 

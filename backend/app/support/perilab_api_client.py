@@ -80,8 +80,9 @@ class PeriLabApiClient:
     """One instance per base URL (local bundled container, or an external
     customer-hosted server - see support/solver_backend.py)."""
 
-    def __init__(self, base_url: str, timeout: float | None = None):
+    def __init__(self, base_url: str, timeout: float | None = None, token: str = ""):
         self.base_url = base_url.rstrip("/")
+        self._headers = {"X-PeriLab-Token": token} if token else {}
         self.timeout = timeout if timeout is not None else perilab_api_timeout_seconds
 
     def _url(self, path: str) -> str:
@@ -90,7 +91,7 @@ class PeriLabApiClient:
     def _request(self, method: str, path: str, allow_404: bool = False, **kwargs) -> requests.Response:
         kwargs.setdefault("timeout", self.timeout)
         try:
-            response = requests.request(method, self._url(path), **kwargs)
+            response = requests.request(method, self._url(path), headers=self._headers, **kwargs)
         except (requests.ConnectionError, requests.Timeout) as exc:
             log.error("PeriLab API %s %s unreachable: %s", method, path, exc)
             raise HTTPException(

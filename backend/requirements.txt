@@ -7,7 +7,6 @@ requests
 python-dotenv
 exodusreader
 netCDF4
-python-magic
 pandas
 magicattr
 pyyaml

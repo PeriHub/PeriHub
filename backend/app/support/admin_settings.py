@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from ..db.models import AdminSetting, User
 from .globals import (
     cluster_allowed_hosts,
+    deployment_mode,
     external_perilab_url,
     guest_access,
     max_concurrent_jobs_per_user,
@@ -67,7 +68,7 @@ def set_setting(db: Session, key: str, value: Any, org_id: str | None = None) ->
 INSTANCE_DEFAULTS = {
     "max_concurrent_local_jobs": max_concurrent_local_jobs,
     "max_concurrent_jobs_per_user": max_concurrent_jobs_per_user,
-    "signup_open": True,
+    "signup_open": deployment_mode != "desktop",
     "default_role": "member",
     "external_perilab_url": external_perilab_url,
     "guest_access": guest_access,

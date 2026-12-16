@@ -95,8 +95,7 @@ def default_config(model_name: str) -> dict:
         model_name + ".json",
     )
     own_config_path = os.path.join(
-        str(Path(__file__).parent.parent.resolve()),
-        "own_models",
+        OWN_MODELS,
         model_name,
         model_name + ".json",
     )
@@ -136,8 +135,7 @@ def save_config(model_name: str, config: ModelData, request: Request = ""):
         model_name + ".json",
     )
     own_config_path = os.path.join(
-        str(Path(__file__).parent.parent.resolve()),
-        "own_models",
+        OWN_MODELS,
         model_name,
         model_name + ".json",
     )

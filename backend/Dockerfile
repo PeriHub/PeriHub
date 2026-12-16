@@ -4,7 +4,7 @@ FROM python:3.11-slim
 LABEL maintainer="Jan-Timo Hesse <jan-timo.hesse@dlr.de>"
 
 RUN apt-get update --allow-insecure-repositories &&\
-    apt-get install git libmagic1 -y
+    apt-get install git -y
 #libeigen3-dev libglu1-mesa libcgal-dev libglib2.0-0 build-essential
 
 COPY requirements.txt requirements.txt

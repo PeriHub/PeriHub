@@ -19,7 +19,11 @@ max_nodes = int(os.getenv("MAX_NODES", default="50000"))
 # Accounts, org settings, jobs and (Phase 1) shared model configs/materials. A SQLite file by default, which is fine
 # for small teams; with many users set e.g. postgresql+psycopg://user:pass@host:5432/perihub. Set but empty
 # (DATABASE_URL=): no accounts, only local model generation. See db/base.py.
-_data_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data"))
+_app_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+_data_dir = os.path.join(_app_dir, "data")
+# User data outside the program folder, e.g. for the desktop app, whose updates replace that folder.
+simulations_dir = os.getenv("SIMULATIONS_DIR", default=os.path.join(_app_dir, "simulations"))
+own_models_dir = os.getenv("OWN_MODELS_DIR", default=os.path.join(_app_dir, "own_models"))
 database_url = os.getenv("DATABASE_URL", default=f"sqlite:///{os.path.join(_data_dir, 'perihub.db')}")
 if "DATABASE_URL" not in os.environ:
     os.makedirs(_data_dir, exist_ok=True)
@@ -31,10 +35,12 @@ session_secret = os.getenv("SESSION_SECRET", default="")
 session_ttl_seconds = int(os.getenv("SESSION_TTL_SECONDS", default=str(60 * 60 * 24 * 7)))  # 7 days
 
 # --- Deployment mode -----------------------------------------------------
-# "community" | "enterprise". Distinct from license_server_url:
+# "community" | "enterprise" | "desktop". Distinct from license_server_url:
 # community/enterprise both persist accounts; enterprise additionally
 # requires a valid license (see support/entitlements.py) to unlock
-# OAuth2/OIDC login and seat enforcement.
+# OAuth2/OIDC login and seat enforcement. "desktop" is set by the desktop app
+# (one local account, made by the app): no signup, and the frontend hides
+# login, teams, API keys and the admin page.
 deployment_mode = os.getenv("DEPLOYMENT_MODE", default="community")
 
 # --- Audit logging -------------------------------------------------------
@@ -69,6 +75,8 @@ max_concurrent_jobs_per_user = int(os.getenv("MAX_CONCURRENT_JOBS_PER_USER", def
 # are uploaded/downloaded through the API instead.
 solver_backend_kind = os.getenv("SOLVER_BACKEND", default="local")
 local_perilab_api_url = os.getenv("LOCAL_PERILAB_API_URL", default="http://localhost:3000")
+# The local PeriLab's PERILAB_API_TOKEN, if it has one; never sent to the external server.
+local_perilab_api_token = os.getenv("LOCAL_PERILAB_API_TOKEN", default="")
 external_perilab_url = os.getenv("EXTERNAL_PERILAB_URL", default="")
 # Comma-separated SSH hosts users may submit Slurm jobs to (enterprise, ee/cluster.py); empty = feature off.
 cluster_allowed_hosts = os.getenv("CLUSTER_ALLOWED_HOSTS", default="")

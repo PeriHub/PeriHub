@@ -2,7 +2,6 @@ import os
 import shutil
 from typing import List
 
-import magic
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 
 # from ..support.base_models import
@@ -11,6 +10,14 @@ from ..support.globals import log
 from ..support.guest import require_non_guest, user_folder
 
 router = APIRouter(prefix="/workspaces", tags=["Upload Methods"])
+
+_EXODUS_SIGNATURES = (b"CDF", b"\x89HDF\r\n\x1a\n")  # netCDF-3 and netCDF-4
+_TEXT_CONTROLS = b"\t\n\r\f\x1a\x1b"  # 0x1a: end-of-file mark of DOS-style CAM programs
+
+
+def _is_text_or_exodus(head: bytes) -> bool:
+    """From the first bytes of a file: text (meshes, decks, toolpaths) has no other control characters."""
+    return head.startswith(_EXODUS_SIGNATURES) or not any(b < 0x20 and b not in _TEXT_CONTROLS for b in head)
 
 
 @router.post(
@@ -22,31 +29,17 @@ async def upload_files(
     request: Request = "",
     files: List[UploadFile] = File(...),
 ) -> str:
-    """Upload files (mesh, input deck, material, ...) into a model folder, checked by MIME type. Returns the name of
+    """Upload files (mesh, input deck, material, ...) into a model folder, text or Exodus only. Returns the name of
     an uploaded `.txt` point mesh (recognized by its `header: x y` line), or "" if there is none."""
 
-    # Initialize magic library
-    mime = magic.Magic(mime=True)
-
-    # check the content type (MIME type)
-    allowed_types = [
-        "application/json",
-        "application/x-netcdf",
-        "text/plain",  # yaml, cdb, inp, gcode, obj, txt
-        "application/octet-stream",  # exodus files, .so
-    ]
     for file in files:
-        content_type = mime.from_buffer(file.file.read(1024))  # Check only the first 1024 bytes
-        # move the cursor back to the beginning
+        head = file.file.read(1024)
         await file.seek(0)
-        # KUKA .src programs sniff as text/x-* (e.g. text/x-asm) depending on content
-        if content_type not in allowed_types and not (
-            file.filename.lower().endswith(".src") and content_type.startswith("text/")
-        ):
-            log.warning("Invalid file type, got %s, expected %s", content_type, allowed_types)
+        if not _is_text_or_exodus(head):
+            log.warning("Invalid file type of %s", file.filename)
             raise HTTPException(
                 status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-                detail=f"Invalid file type, got {content_type}, expected one of {', '.join(allowed_types)}",
+                detail=f"{file.filename} is neither a text file nor an Exodus file",
             )
 
     username = user_folder(request)

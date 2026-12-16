@@ -1,3 +1,5 @@
+import os
+
 from backend.app.support import solver_backend
 from backend.app.support.file_handler import FileHandler
 from backend.app.support.perilab_api_client import PeriLabApiError
@@ -110,3 +112,19 @@ def test_collect_batch_results_merges_all_samples(monkeypatch, tmp_path):
     folder = solver_backend.collect_batch_results(_Backend(True), "run2", ids, variants, finished=True)
     assert (tmp_path / "_runs/run2/M_CSV_j2.csv").read_text() == "j2"
     assert (tmp_path / "_runs/run2/M_CSV_j2.csv").is_symlink() and folder.endswith("run2")
+
+
+def test_local_results_are_linked_without_symlink_rights(monkeypatch, tmp_path):
+    """Windows allows symlinks only to admins and in developer mode: hard links then, copies as the last resort."""
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("privilege not held")
+
+    source = tmp_path / "out.csv"
+    source.write_text("1")
+    monkeypatch.setattr(os, "symlink", refuse)
+    solver_backend._link_file(str(source), str(tmp_path / "hard.csv"))
+    assert os.path.samefile(source, tmp_path / "hard.csv")
+    monkeypatch.setattr(os, "link", refuse)
+    solver_backend._link_file(str(source), str(tmp_path / "copy.csv"))
+    assert (tmp_path / "copy.csv").read_text() == "1" and not os.path.samefile(source, tmp_path / "copy.csv")
