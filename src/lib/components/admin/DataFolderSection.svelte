@@ -1,17 +1,8 @@
-<script lang="ts" module>
-  /** What the desktop app hands to this page (PeriHub/desktop, src/preload.js). */
-  interface DesktopBridge {
-    dataFolder(): Promise<string>;
-    /** Asks for a folder, then restarts the app with it. */
-    changeDataFolder(): Promise<void>;
-  }
-  const bridge = () => (window as { periHubDesktop?: DesktopBridge }).periHubDesktop;
-</script>
-
 <script lang="ts">
   import Button from '$lib/components/ui/Button.svelte';
+  import { desktopBridge } from '$lib/desktop';
 
-  const desktop = bridge();
+  const desktop = desktopBridge();
 </script>
 
 {#if desktop}

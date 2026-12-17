@@ -4,6 +4,7 @@
   import { defaultStore } from '$lib/stores/default-store.svelte';
   import { authStore } from '$lib/stores/auth-store.svelte';
   import { publicConfig } from '$lib/config';
+  import { desktopBridge } from '$lib/desktop';
   import { leaveGuestSession } from '$lib/auth/oauth';
   import {
     getCurrentUserInfo,
@@ -18,6 +19,8 @@
   import ClusterSection from './ClusterSection.svelte';
   import AccountSection from './AccountSection.svelte';
   import SettingsTab from '$lib/components/admin/SettingsTab.svelte';
+
+  const desktop = desktopBridge();
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -88,7 +91,7 @@
         >
           Update available: {latest}
         </span>
-      {:else if current && latest}
+      {:else if current && latest && latest !== 'unknown'}
         <span class="bg-success/20 text-success rounded-full px-2 py-0.5 text-xs">Up to date</span>
       {/if}
     </dd>
@@ -227,8 +230,24 @@
       <section class="border-border mt-4 border-t pt-3">
         <h3 class="text-muted-foreground mb-2 text-sm font-medium">System</h3>
         <dl class="space-y-1.5 text-sm">
-          {@render versionRow('PeriHub', version.current, version.latest)}
-          {@render versionRow('PeriLab', version.perilab_current, version.perilab_latest)}
+          {#if desktop}
+            <!-- The app updates its parts together, so only its own version can be outdated. -->
+            <div class="flex items-center justify-between gap-4">
+              <dt class="text-muted-foreground">Desktop app</dt>
+              <dd class="flex items-center gap-2 font-medium">
+                <Button size="sm" variant="outline" onclick={() => desktop.checkForUpdates()}>
+                  Check for updates
+                </Button>
+                {#await desktop.version() then appVersion}{appVersion}{/await}
+              </dd>
+            </div>
+          {/if}
+          {@render versionRow('PeriHub', version.current, desktop ? undefined : version.latest)}
+          {@render versionRow(
+            'PeriLab',
+            version.perilab_current,
+            desktop ? undefined : version.perilab_latest
+          )}
         </dl>
       </section>
 

@@ -10,10 +10,15 @@ All notable changes to this project will be documented in this file.
   the bundled PeriLab (3.1.1 or newer), no restart needed
 - Admin page: cores a simulation may use (`MAX_CORES_PER_JOB`), and a reset to the `.env` value for each setting
 - PeriHub runs on Windows and as a desktop app (`DEPLOYMENT_MODE=desktop`, one account without login)
+- Desktop app: its version and "Check for updates" in the settings
 
 ### Changed
 
 - Without a license key, PeriHub no longer contacts the license server
+
+### Fixed
+
+- Settings: versions are no longer shown as "Up to date" when GitHub can't be reached
 
 ## [4.0.0] - 2026-12-16
 
