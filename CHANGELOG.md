@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- A simulation starts right away if the renewable energy share can't be fetched, instead of claiming "0%"
+
 ## [4.0.0] - 2026-12-17
 
 ### Added

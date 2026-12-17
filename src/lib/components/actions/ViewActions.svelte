@@ -97,7 +97,8 @@
       try {
         energyPercent = await getCurrentEnergy();
       } catch {
-        notify.negative('Failed to check renewable energy share');
+        // Only advice, from an outside service: without it, just run.
+        return _runModel();
       }
       dialogEnergySavings = true;
     } else {

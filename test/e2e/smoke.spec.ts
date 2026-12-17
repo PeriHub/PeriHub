@@ -317,3 +317,32 @@ for (const [licence, amEnabled, start] of [
     expect(new URL((await config).url()).pathname).toContain(`/models/${start}/config`);
   });
 }
+
+for (const [service, status] of [
+  ['down', 502],
+  ['up', 200]
+] as const) {
+  test(`the renewable energy check with its service ${service}`, async ({ page }) => {
+    await page.route('**/api/energy/current', (route) =>
+      route.fulfill(status === 200 ? { json: 61.6 } : { status, json: { detail: 'unreachable' } })
+    );
+    let runs = 0;
+    await page.route(/\/api\/jobs(\?.*)?$/, (route) => {
+      if (route.request().method() === 'POST') runs++;
+      return route.fulfill({ json: { run_id: 'run-1' } });
+    });
+    await page.route('**/api/workspaces/*/*/status*', (route) =>
+      route.fulfill({ json: { created: true, meshfileExist: true } })
+    );
+    await gotoEditor(page);
+    await page.getByRole('button', { name: 'Run simulation' }).click();
+    const question = page.getByRole('dialog', { name: 'Run simulation' });
+    if (status === 200) {
+      await expect(question).toContainText('62%');
+      expect(runs).toBe(0);
+      await question.getByRole('button', { name: 'Run simulation' }).click();
+    }
+    await expect.poll(() => runs).toBe(1);
+    await expect(question).toHaveCount(0);
+  });
+}
