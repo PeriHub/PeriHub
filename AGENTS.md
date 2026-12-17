@@ -113,7 +113,10 @@ Svelte 5 (runes) + SvelteKit (`adapter-static`) + TypeScript + Tailwind v4 + `bi
 
 ### Versioning & release
 
-The version lives in three places that must be kept in sync: the root `pyproject.toml`, `backend/app/main.py`'s `FastAPI(version=...)`, and `package.json` (repo root). Tagging `vX.Y.Z` triggers the Deploy workflow, which reads the version from `pyproject.toml` and pushes `perihub/backend` / `perihub/frontend` images to Docker Hub.
+The version lives in three places that must be kept in sync: the root `pyproject.toml`, `backend/app/main.py`'s `FastAPI(version=...)`, and `package.json` (repo root). Tagging `vX.Y.Z` triggers the Deploy workflow, which checks the three versions and the changelog (`.github/check_release.sh`), pushes `perihub/backend` / `perihub/frontend` images to Docker Hub and makes a GitHub release from the changelog entry.
+
+- Changes collect under `## [Unreleased]` in `CHANGELOG.md`; for a release it is renamed to `## [X.Y.Z] - <date>`.
+- Order: PeriLab, then PeriHub, then the desktop app (`PeriHub/desktop`, own version number), which contains only released versions of both.
 
 ### Conventions
 

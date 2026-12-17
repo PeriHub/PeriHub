@@ -2,25 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
-
-### Added
-
-- Admin page: license key and signing secret, checked when saved and stored encrypted. They also apply to simulations on
-  the bundled PeriLab (3.1.1 or newer), no restart needed
-- Admin page: cores a simulation may use (`MAX_CORES_PER_JOB`), and a reset to the `.env` value for each setting
-- PeriHub runs on Windows and as a desktop app (`DEPLOYMENT_MODE=desktop`, one account without login)
-- Desktop app: its version and "Check for updates" in the settings
-
-### Changed
-
-- Without a license key, PeriHub no longer contacts the license server
-
-### Fixed
-
-- Settings: versions are no longer shown as "Up to date" when GitHub can't be reached
-
-## [4.0.0] - 2026-12-16
+## [4.0.0] - 2026-12-17
 
 ### Added
 
@@ -61,6 +43,14 @@ All notable changes to this project will be documented in this file.
 - Teams and visibility levels (private/team/org/public), roles (admin, developer, member, viewer, guest)
 - SMTP mails for password reset and job notifications
 - License server integration and usage overview
+- Admin page: license key and signing secret, checked when saved and stored encrypted. They also apply to simulations on
+  the bundled PeriLab (3.1.1 or newer), no restart needed
+- Admin page: cores a simulation may use (`MAX_CORES_PER_JOB`), and a reset to the `.env` value for each setting
+
+**Desktop**
+
+- PeriHub runs on Windows and as a desktop app (`DEPLOYMENT_MODE=desktop`, one account without login)
+- Desktop app: its version and "Check for updates" in the settings
 
 **Jobs**
 
@@ -83,6 +73,7 @@ All notable changes to this project will be documented in this file.
 - User data is stored per user id and needs a login
 - Higher default `MAX_NODES`
 - Crack length for DIN6033 optimized
+- Without a license key, PeriHub no longer contacts the license server
 
 ### Fixed
 
@@ -90,6 +81,7 @@ All notable changes to this project will be documented in this file.
 - Deck strings that PeriLab evaluates as Julia are refused (`deck_guard`)
 - Damage `Critical Value` string handling, solver type key collision, integer coercion
 - Kalthoff-Winkler model, deviation import, G-code mesh lost on a new job
+- Settings: versions are no longer shown as "Up to date" when GitHub can't be reached
 
 ## [3.2.3] - 2025-12-10
 
