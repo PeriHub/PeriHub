@@ -64,6 +64,9 @@ max_concurrent_local_jobs = int(os.getenv("MAX_CONCURRENT_LOCAL_JOBS", default="
 # cap above applies (support/job_concurrency.py falls back automatically).
 max_concurrent_jobs_per_user = int(os.getenv("MAX_CONCURRENT_JOBS_PER_USER", default="2"))
 
+# Cores one job may use on the local PeriLab (processes x threads); 0 = no limit besides the server's cores.
+max_cores_per_job = int(os.getenv("MAX_CORES_PER_JOB", default="0"))
+
 # --- Solver backend selection ------------------------------
 # Both "local" and "external" now talk to a PeriLab API server (see
 # support/perilab_api_client.py) instead of running PeriLab directly -
@@ -84,7 +87,8 @@ cluster_allowed_hosts = os.getenv("CLUSTER_ALLOWED_HOSTS", default="")
 perilab_api_timeout_seconds = float(os.getenv("PERILAB_API_TIMEOUT_SECONDS", default="30"))
 
 # --- License server integration ---------------------------------------------
-# The PeriHub license server at LICENSE_SERVER_URL; see support/license_client.py
+# The PeriHub license server at LICENSE_SERVER_URL; see support/license_client.py (a license entered on the admin page
+# replaces LICENSE_KEY)
 # for the request/response contract (POST /api/v1/validate), and
 # support/entitlements.py for how routers gate paid features behind it.
 license_server_url = os.getenv("LICENSE_SERVER_URL", default="https://perihub-license.nimbus-extern.dlr.de")

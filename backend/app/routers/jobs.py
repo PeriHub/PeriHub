@@ -345,6 +345,13 @@ async def run_model(
         )
     num_procs = 1 if db_user.role == "guest" else (model_data.job.tasks or 1)
     num_threads = 1 if db_user.role == "guest" else (model_data.job.threads or 1)
+    max_cores = instance_setting(db, "max_cores_per_job") if solver == "local" else 0
+    if max_cores and num_procs * num_threads > max_cores:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"A simulation may use {max_cores} core(s) here, but {num_procs} x {num_threads} "
+            "(processes x threads) are set. Lower them or raise the limit in the settings.",
+        )
     # Refuse up front rather than record a run that PeriLab can only fail.
     if num_procs > 1 and not client.mpi_available():
         raise HTTPException(

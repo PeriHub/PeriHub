@@ -80,9 +80,13 @@ class PeriLabApiClient:
     """One instance per base URL (local bundled container, or an external
     customer-hosted server - see support/solver_backend.py)."""
 
-    def __init__(self, base_url: str, timeout: float | None = None, token: str = ""):
+    def __init__(
+        self, base_url: str, timeout: float | None = None, token: str = "", license: tuple[str, str] | None = None
+    ):
         self.base_url = base_url.rstrip("/")
         self._headers = {"X-PeriLab-Token": token} if token else {}
+        if license:  # key and signing secret; PeriLab before 3.1.1 ignores them
+            self._headers |= {"X-License-Key": license[0], "X-Content-Signing-Secret": license[1]}
         self.timeout = timeout if timeout is not None else perilab_api_timeout_seconds
 
     def _url(self, path: str) -> str:

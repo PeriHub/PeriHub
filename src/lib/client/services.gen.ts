@@ -3,7 +3,7 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { GeneratePerihubModelData, GeneratePerihubModelResponse, PreviewModelData, PreviewModelResponse, ListPerihubModelsData, ListPerihubModelsResponse, AddModelData, AddModelResponse, GetPerihubModelParamsData, GetPerihubModelParamsResponse, ListPerihubModelAnalysesData, ListPerihubModelAnalysesResponse, GetPerihubModelConfigData, GetPerihubModelConfigResponse, SaveConfigData, SaveConfigResponse, GetModelData, GetModelResponse, GetPointDataData, GetPointDataResponse, GetWorkspaceFileData, GetWorkspaceFileResponse, GetPerihubInputDeckData, GetPerihubInputDeckResponse, WriteInputFileData, WriteInputFileResponse, GetOwnModelFileData, GetOwnModelFileResponse, SaveModelFileData, SaveModelFileResponse, DeleteModelFileData, DeleteModelFileResponse, UploadFilesData, UploadFilesResponse, RunPerihubSimulationData, RunPerihubSimulationResponse, DeleteModelRunsData, DeleteModelRunsResponse, GetJobFoldersData, GetJobFoldersResponse, GetStatusData, GetStatusResponse, ListPerihubRunsResponse, StreamRunLogData, StreamRunLogResponse, GetPerihubRunData, GetPerihubRunResponse, DeleteRunData, DeleteRunResponse, GetPerihubRunLogData, GetPerihubRunLogResponse, GetRunInputData, GetRunInputResponse, CancelPerihubRunData, CancelPerihubRunResponse, RenderPerihubAnalysisData, RenderPerihubAnalysisResponse, GetPlotData, GetPlotResponse, GetPerihubRunSummaryData, GetPerihubRunSummaryResponse, GetPerihubResultFileData, GetPerihubResultFileResponse, GetResultsData, GetResultsResponse, GetPointDataResultsData, GetPointDataResultsResponse, GetNodeHistoryData, GetNodeHistoryResponse, DeleteStaleUserDataData, DeleteStaleUserDataResponse, GetPublicationsResponse, GetPrognosisEnergyResponse, GetCurrentEnergyResponse, GetMyUsageResponse, GetLicenseStatusResponse, RefreshLicenseResponse, CreateGuestResponse, SignupData, SignupResponse, LoginData, LoginResponse, GetCurrentUserInfoResponse, UpdateAccountSettingsData, UpdateAccountSettingsResponse, ChangePasswordData, ChangePasswordResponse, ForgotPasswordData, ForgotPasswordResponse, ResetPasswordData, ResetPasswordResponse, DeleteAccountData, DeleteAccountResponse, ListApiKeysResponse, CreateApiKeyData, CreateApiKeyResponse, RevokeApiKeyData, RevokeApiKeyResponse, StartOidcLoginResponse, OidcCallbackData, OidcCallbackResponse, GetClusterProfileResponse, SaveClusterProfileData, SaveClusterProfileResponse, DeleteClusterProfileResponse, GenerateClusterKeyResponse, TestClusterConnectionResponse, GetAmReportData, GetAmReportResponse, InspectToolpathData, InspectToolpathResponse, ListLibraryItemsData, ListLibraryItemsResponse, CreateLibraryItemData, CreateLibraryItemResponse, UpdateLibraryItemData, UpdateLibraryItemResponse, DeleteLibraryItemData, DeleteLibraryItemResponse, ListTeamsResponse, CreateTeamData, CreateTeamResponse, AddTeamMemberData, AddTeamMemberResponse, RemoveTeamMemberData, RemoveTeamMemberResponse, GetPublicConfigResponse, AdminListUsersResponse, AdminUpdateUserData, AdminUpdateUserResponse, AdminListJobsData, AdminListJobsResponse, AdminGetUsageResponse, AdminGetSettingsResponse, AdminUpdateSettingsData, AdminUpdateSettingsResponse, AdminGetAuditLogData, AdminGetAuditLogResponse, HealthcheckHealthGetResponse, GetVersionResponse } from './types.gen';
+import type { GeneratePerihubModelData, GeneratePerihubModelResponse, PreviewModelData, PreviewModelResponse, ListPerihubModelsData, ListPerihubModelsResponse, AddModelData, AddModelResponse, GetPerihubModelParamsData, GetPerihubModelParamsResponse, ListPerihubModelAnalysesData, ListPerihubModelAnalysesResponse, GetPerihubModelConfigData, GetPerihubModelConfigResponse, SaveConfigData, SaveConfigResponse, GetModelData, GetModelResponse, GetPointDataData, GetPointDataResponse, GetWorkspaceFileData, GetWorkspaceFileResponse, GetPerihubInputDeckData, GetPerihubInputDeckResponse, WriteInputFileData, WriteInputFileResponse, GetOwnModelFileData, GetOwnModelFileResponse, SaveModelFileData, SaveModelFileResponse, DeleteModelFileData, DeleteModelFileResponse, UploadFilesData, UploadFilesResponse, RunPerihubSimulationData, RunPerihubSimulationResponse, DeleteModelRunsData, DeleteModelRunsResponse, GetJobFoldersData, GetJobFoldersResponse, GetStatusData, GetStatusResponse, ListPerihubRunsResponse, StreamRunLogData, StreamRunLogResponse, GetPerihubRunData, GetPerihubRunResponse, DeleteRunData, DeleteRunResponse, GetPerihubRunLogData, GetPerihubRunLogResponse, GetRunInputData, GetRunInputResponse, CancelPerihubRunData, CancelPerihubRunResponse, RenderPerihubAnalysisData, RenderPerihubAnalysisResponse, GetPlotData, GetPlotResponse, GetPerihubRunSummaryData, GetPerihubRunSummaryResponse, GetPerihubResultFileData, GetPerihubResultFileResponse, GetResultsData, GetResultsResponse, GetPointDataResultsData, GetPointDataResultsResponse, GetNodeHistoryData, GetNodeHistoryResponse, DeleteStaleUserDataData, DeleteStaleUserDataResponse, GetPublicationsResponse, GetPrognosisEnergyResponse, GetCurrentEnergyResponse, GetMyUsageResponse, GetLicenseStatusResponse, RefreshLicenseResponse, CreateGuestResponse, SignupData, SignupResponse, LoginData, LoginResponse, GetCurrentUserInfoResponse, UpdateAccountSettingsData, UpdateAccountSettingsResponse, ChangePasswordData, ChangePasswordResponse, ForgotPasswordData, ForgotPasswordResponse, ResetPasswordData, ResetPasswordResponse, DeleteAccountData, DeleteAccountResponse, ListApiKeysResponse, CreateApiKeyData, CreateApiKeyResponse, RevokeApiKeyData, RevokeApiKeyResponse, StartOidcLoginResponse, OidcCallbackData, OidcCallbackResponse, GetClusterProfileResponse, SaveClusterProfileData, SaveClusterProfileResponse, DeleteClusterProfileResponse, GenerateClusterKeyResponse, TestClusterConnectionResponse, GetAmReportData, GetAmReportResponse, InspectToolpathData, InspectToolpathResponse, ListLibraryItemsData, ListLibraryItemsResponse, CreateLibraryItemData, CreateLibraryItemResponse, UpdateLibraryItemData, UpdateLibraryItemResponse, DeleteLibraryItemData, DeleteLibraryItemResponse, ListTeamsResponse, CreateTeamData, CreateTeamResponse, AddTeamMemberData, AddTeamMemberResponse, RemoveTeamMemberData, RemoveTeamMemberResponse, GetPublicConfigResponse, AdminListUsersResponse, AdminUpdateUserData, AdminUpdateUserResponse, AdminListJobsData, AdminListJobsResponse, AdminGetUsageResponse, AdminGetSettingsResponse, AdminUpdateSettingsData, AdminUpdateSettingsResponse, AdminResetSettingData, AdminResetSettingResponse, AdminSetLicenseData, AdminSetLicenseResponse, AdminGetAuditLogData, AdminGetAuditLogResponse, HealthcheckHealthGetResponse, GetVersionResponse } from './types.gen';
 
 /**
  * Generate Model
@@ -380,7 +380,7 @@ export const deleteModelFile = (data: DeleteModelFileData): CancelablePromise<De
 
 /**
  * Upload Files
- * Upload files (mesh, input deck, material, ...) into a model folder, checked by MIME type. Returns the name of
+ * Upload files (mesh, input deck, material, ...) into a model folder, text or Exodus only. Returns the name of
  * an uploaded `.txt` point mesh (recognized by its `header: x y` line), or "" if there is none.
  * @param data The data for the request.
  * @param data.modelName
@@ -1573,6 +1573,44 @@ export const adminGetSettings = (): CancelablePromise<AdminGetSettingsResponse> 
 export const adminUpdateSettings = (data: AdminUpdateSettingsData): CancelablePromise<AdminUpdateSettingsResponse> => { return __request(OpenAPI, {
     method: 'PUT',
     url: '/admin/settings',
+    body: data.requestBody,
+    mediaType: 'application/json',
+    errors: {
+        422: 'Validation Error'
+    }
+}); };
+
+/**
+ * Reset Setting To Default
+ * Forget the saved value of one setting (or the entered `license`): the env var / default applies again.
+ * @param data The data for the request.
+ * @param data.key
+ * @returns AdminSettingsResponse Successful Response
+ * @throws ApiError
+ */
+export const adminResetSetting = (data: AdminResetSettingData): CancelablePromise<AdminResetSettingResponse> => { return __request(OpenAPI, {
+    method: 'DELETE',
+    url: '/admin/settings/{key}',
+    path: {
+        key: data.key
+    },
+    errors: {
+        422: 'Validation Error'
+    }
+}); };
+
+/**
+ * Set License
+ * Check a license with the license server and use it from now on instead of LICENSE_KEY, here and for simulations
+ * on the local PeriLab (no restart). It is stored encrypted and never returned. 400 if it isn't valid.
+ * @param data The data for the request.
+ * @param data.requestBody
+ * @returns AdminSettingsResponse Successful Response
+ * @throws ApiError
+ */
+export const adminSetLicense = (data: AdminSetLicenseData): CancelablePromise<AdminSetLicenseResponse> => { return __request(OpenAPI, {
+    method: 'PUT',
+    url: '/admin/license',
     body: data.requestBody,
     mediaType: 'application/json',
     errors: {

@@ -45,6 +45,8 @@ PeriHub stores its data in a SQLite file, which is fine for small teams. With ma
 
 All other settings in `.env` are optional; [`.env.example`](.env.example) explains them. For example, `GUEST_ACCESS`
 lets visitors use PeriHub without an account, and `EXTERNAL_PERILAB_URL` adds your own PeriLab server.
+Job limits, guest access, the external PeriLab and the license can also be changed on the admin page. A value saved there
+wins over `.env` until it is reset.
 
 ## Documentation
 

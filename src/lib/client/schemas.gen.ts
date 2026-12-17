@@ -100,6 +100,13 @@ export const $AdminSettings = {
             title: 'Max Concurrent Jobs Per User',
             description: '0 disables the per-user cap'
         },
+        max_cores_per_job: {
+            type: 'integer',
+            minimum: 0,
+            title: 'Max Cores Per Job',
+            description: 'Processes x threads on the local PeriLab; 0 = no limit',
+            default: 0
+        },
         signup_open: {
             type: 'boolean',
             title: 'Signup Open'
@@ -167,6 +174,13 @@ export const $AdminSettingsResponse = {
             title: 'Max Concurrent Jobs Per User',
             description: '0 disables the per-user cap'
         },
+        max_cores_per_job: {
+            type: 'integer',
+            minimum: 0,
+            title: 'Max Cores Per Job',
+            description: 'Processes x threads on the local PeriLab; 0 = no limit',
+            default: 0
+        },
         signup_open: {
             type: 'boolean',
             title: 'Signup Open'
@@ -222,10 +236,16 @@ export const $AdminSettingsResponse = {
             type: 'array',
             title: 'Overridden',
             description: 'Keys saved in the DB; the rest use env/default values'
+        },
+        license: {
+            type: 'string',
+            enum: ['entered', 'env', 'none'],
+            title: 'License',
+            description: 'Where the license comes from'
         }
     },
     type: 'object',
-    required: ['max_concurrent_local_jobs', 'max_concurrent_jobs_per_user', 'signup_open', 'default_role', 'external_perilab_url', 'guest_access', 'guest_max_nodes', 'guest_max_output_steps', 'guest_max_job_minutes', 'guest_max_concurrent_jobs', 'guest_retention_days', 'overridden'],
+    required: ['max_concurrent_local_jobs', 'max_concurrent_jobs_per_user', 'signup_open', 'default_role', 'external_perilab_url', 'guest_access', 'guest_max_nodes', 'guest_max_output_steps', 'guest_max_job_minutes', 'guest_max_concurrent_jobs', 'guest_retention_days', 'overridden', 'license'],
     title: 'AdminSettingsResponse'
 } as const;
 
@@ -668,6 +688,7 @@ export const $Body_upload_files = {
         files: {
             items: {
                 type: 'string',
+                format: 'binary',
                 contentMediaType: 'application/octet-stream'
             },
             type: 'array',
@@ -1946,6 +1967,27 @@ export const $LibraryItemOut = {
     type: 'object',
     required: ['id', 'owner_id', 'org_id', 'team_id', 'name', 'visibility', 'tags'],
     title: 'LibraryItemOut'
+} as const;
+
+export const $LicenseInput = {
+    properties: {
+        license_key: {
+            type: 'string',
+            maxLength: 1000,
+            pattern: '^\\s*[\\x21-\\x7e]+\\s*$',
+            title: 'License Key'
+        },
+        content_signing_secret: {
+            type: 'string',
+            maxLength: 1000,
+            pattern: '^\\s*[\\x21-\\x7e]+\\s*$',
+            title: 'Content Signing Secret'
+        }
+    },
+    type: 'object',
+    required: ['license_key', 'content_signing_secret'],
+    title: 'LicenseInput',
+    description: 'They go into HTTP headers, so printable ASCII only.'
 } as const;
 
 export const $LicenseStatus = {

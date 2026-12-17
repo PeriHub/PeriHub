@@ -19,11 +19,12 @@ from sqlalchemy.orm import Session
 
 from ..db.base import get_db
 from ..db.models import JOB_QUEUED, JOB_RUNNING, JobQueueEntry, User
-from ..support import audit_log
+from ..support import audit_log, license_client
 from ..support.admin_settings import (
     INSTANCE_DEFAULTS,
     instance_setting,
     overridden_instance_settings,
+    reset_setting,
     set_setting,
 )
 from ..support.base_models import UsageSummary
@@ -73,6 +74,7 @@ class AdminJob(BaseModel):
 class AdminSettings(BaseModel):
     max_concurrent_local_jobs: int = Field(ge=1)
     max_concurrent_jobs_per_user: int = Field(ge=0, description="0 disables the per-user cap")
+    max_cores_per_job: int = Field(0, ge=0, description="Processes x threads on the local PeriLab; 0 = no limit")
     signup_open: bool
     default_role: Literal["member", "viewer"]
     external_perilab_url: str
@@ -95,6 +97,14 @@ class AdminSettings(BaseModel):
 
 class AdminSettingsResponse(AdminSettings):
     overridden: list[str] = Field(description="Keys saved in the DB; the rest use env/default values")
+    license: Literal["entered", "env", "none"] = Field(description="Where the license comes from")
+
+
+class LicenseInput(BaseModel):
+    """They go into HTTP headers, so printable ASCII only."""
+
+    license_key: str = Field(pattern=r"^\s*[\x21-\x7e]+\s*$", max_length=1000)
+    content_signing_secret: str = Field(pattern=r"^\s*[\x21-\x7e]+\s*$", max_length=1000)
 
 
 def _to_admin_user(user: User, job_count: int) -> AdminUser:
@@ -197,7 +207,8 @@ def get_usage(admin: User = Depends(require_admin)) -> UsageSummary:
 
 def _settings_response(db: Session) -> AdminSettingsResponse:
     values = {key: instance_setting(db, key) for key in INSTANCE_DEFAULTS}
-    return AdminSettingsResponse(**values, overridden=overridden_instance_settings(db))
+    source = "entered" if license_client.entered_license() else "env" if license_client.license_key else "none"
+    return AdminSettingsResponse(**values, overridden=overridden_instance_settings(db), license=source)
 
 
 @router.get("/settings", operation_id="admin_get_settings", response_model=AdminSettingsResponse)
@@ -218,6 +229,41 @@ def update_settings(
     for key, value in changed.items():
         set_setting(db, key, value)
     audit_log.record(admin.email or admin.id, "admin_update_settings", "instance", request, extra=changed)
+    return _settings_response(db)
+
+
+@router.delete("/settings/{key}", operation_id="admin_reset_setting", response_model=AdminSettingsResponse)
+def reset_setting_to_default(
+    key: str,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AdminSettingsResponse:
+    """Forget the saved value of one setting (or the entered `license`): the env var / default applies again."""
+    if key == license_client.LICENSE_SETTING:
+        license_client.remove_license(db)
+    elif key in INSTANCE_DEFAULTS:
+        reset_setting(db, key)
+    else:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown setting '{key}'.")
+    audit_log.record(admin.email or admin.id, "admin_reset_setting", key, request)
+    return _settings_response(db)
+
+
+@router.put("/license", operation_id="admin_set_license", response_model=AdminSettingsResponse)
+def set_license(
+    payload: LicenseInput,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AdminSettingsResponse:
+    """Check a license with the license server and use it from now on instead of LICENSE_KEY, here and for simulations
+    on the local PeriLab (no restart). It is stored encrypted and never returned. 400 if it isn't valid."""
+    try:
+        license_client.save_license(db, payload.license_key.strip(), payload.content_signing_secret.strip())
+    except license_client.LicenseError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+    audit_log.record(admin.email or admin.id, "admin_set_license", "instance", request)
     return _settings_response(db)
 
 

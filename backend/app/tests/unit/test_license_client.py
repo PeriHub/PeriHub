@@ -16,7 +16,7 @@ class _Response:
 
 
 @pytest.fixture
-def server(monkeypatch, tmp_path):
+def server(monkeypatch, tmp_path, no_db):
     """POST /api/v1/validate answering `server.payload` (an exception instance = unreachable)."""
     calls = []
     state = type("S", (), {"payload": None, "calls": calls})()
@@ -66,3 +66,9 @@ def test_unreachable_server_keeps_cached_grant(server):
     server.payload = requests.ConnectionError("down")
     status = license_client.get_status(force_refresh=True)
     assert (status.features, status.source) == (["oauth_login"], "cache")
+
+
+def test_no_license_asks_nobody(server, monkeypatch):
+    monkeypatch.setattr(license_client, "license_key", "")
+    assert license_client.get_status(force_refresh=True).plan == "community"
+    assert server.calls == []

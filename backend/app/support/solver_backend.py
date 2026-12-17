@@ -38,6 +38,7 @@ from .globals import (
     log,
     solver_backend_kind,
 )
+from .license_client import entered_license
 from .perilab_api_client import PeriLabApiClient, PeriLabApiError
 
 
@@ -319,5 +320,6 @@ def get_solver_backend(solver: str | None = None, user_id: str | None = None) ->
         if url:
             return PeriLabSolverBackend(url, shares_local_filesystem=False)
         log.warning("External PeriLab requested but EXTERNAL_PERILAB_URL is not set; falling back to local")
-    client = PeriLabApiClient(local_perilab_api_url, token=local_perilab_api_token)
+    # Token and license are for our own PeriLab only, an external server has its own.
+    client = PeriLabApiClient(local_perilab_api_url, token=local_perilab_api_token, license=entered_license())
     return PeriLabSolverBackend(local_perilab_api_url, shares_local_filesystem=True, client=client)

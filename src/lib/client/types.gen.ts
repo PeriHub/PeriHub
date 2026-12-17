@@ -28,6 +28,10 @@ export type AdminSettings = {
      * 0 disables the per-user cap
      */
     max_concurrent_jobs_per_user: number;
+    /**
+     * Processes x threads on the local PeriLab; 0 = no limit
+     */
+    max_cores_per_job?: number;
     signup_open: boolean;
     default_role: 'member' | 'viewer';
     external_perilab_url: string;
@@ -51,6 +55,10 @@ export type AdminSettingsResponse = {
      * 0 disables the per-user cap
      */
     max_concurrent_jobs_per_user: number;
+    /**
+     * Processes x threads on the local PeriLab; 0 = no limit
+     */
+    max_cores_per_job?: number;
     signup_open: boolean;
     default_role: 'member' | 'viewer';
     external_perilab_url: string;
@@ -68,7 +76,16 @@ export type AdminSettingsResponse = {
      * Keys saved in the DB; the rest use env/default values
      */
     overridden: Array<(string)>;
+    /**
+     * Where the license comes from
+     */
+    license: 'entered' | 'env' | 'none';
 };
+
+/**
+ * Where the license comes from
+ */
+export type license = 'entered' | 'env' | 'none';
 
 export type AdminUser = {
     id: string;
@@ -184,7 +201,7 @@ export type Body_save_model_file = {
 };
 
 export type Body_upload_files = {
-    files: Array<(string)>;
+    files: Array<((Blob | File))>;
 };
 
 export type BondFilters = {
@@ -480,6 +497,14 @@ export type LibraryItemOut = {
     source?: string | null;
     owner_name?: string | null;
     can_edit?: boolean;
+};
+
+/**
+ * They go into HTTP headers, so printable ASCII only.
+ */
+export type LicenseInput = {
+    license_key: string;
+    content_signing_secret: string;
 };
 
 /**
@@ -1383,6 +1408,18 @@ export type AdminUpdateSettingsData = {
 };
 
 export type AdminUpdateSettingsResponse = AdminSettingsResponse;
+
+export type AdminResetSettingData = {
+    key: string;
+};
+
+export type AdminResetSettingResponse = AdminSettingsResponse;
+
+export type AdminSetLicenseData = {
+    requestBody: LicenseInput;
+};
+
+export type AdminSetLicenseResponse = AdminSettingsResponse;
 
 export type AdminGetAuditLogData = {
     limit?: number;
@@ -2433,6 +2470,36 @@ export type $OpenApiTs = {
         };
         put: {
             req: AdminUpdateSettingsData;
+            res: {
+                /**
+                 * Successful Response
+                 */
+                200: AdminSettingsResponse;
+                /**
+                 * Validation Error
+                 */
+                422: HTTPValidationError;
+            };
+        };
+    };
+    '/admin/settings/{key}': {
+        delete: {
+            req: AdminResetSettingData;
+            res: {
+                /**
+                 * Successful Response
+                 */
+                200: AdminSettingsResponse;
+                /**
+                 * Validation Error
+                 */
+                422: HTTPValidationError;
+            };
+        };
+    };
+    '/admin/license': {
+        put: {
+            req: AdminSetLicenseData;
             res: {
                 /**
                  * Successful Response

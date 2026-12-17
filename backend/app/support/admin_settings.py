@@ -15,7 +15,7 @@ never touch the new admin settings UI.
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..db.models import AdminSetting, User
@@ -26,6 +26,7 @@ from .globals import (
     guest_access,
     max_concurrent_jobs_per_user,
     max_concurrent_local_jobs,
+    max_cores_per_job,
 )
 
 
@@ -68,6 +69,7 @@ def set_setting(db: Session, key: str, value: Any, org_id: str | None = None) ->
 INSTANCE_DEFAULTS = {
     "max_concurrent_local_jobs": max_concurrent_local_jobs,
     "max_concurrent_jobs_per_user": max_concurrent_jobs_per_user,
+    "max_cores_per_job": max_cores_per_job,
     "signup_open": deployment_mode != "desktop",
     "default_role": "member",
     "external_perilab_url": external_perilab_url,
@@ -81,6 +83,12 @@ INSTANCE_DEFAULTS = {
     # than free input: every profile host is a target PeriHub itself opens SSH connections to.
     "cluster_allowed_hosts": cluster_allowed_hosts,
 }
+
+
+def reset_setting(db: Session, key: str) -> None:
+    """Drop the saved instance-wide value, so the env var / default applies again."""
+    db.execute(delete(AdminSetting).where(AdminSetting.key == key, AdminSetting.org_id.is_(None)))
+    db.commit()
 
 
 def instance_setting(db: Session, key: str) -> Any:

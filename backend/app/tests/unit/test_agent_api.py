@@ -16,6 +16,7 @@ from backend.app.support.base_models import ModelData
 from backend.app.support.model import loader
 from backend.app.support.results import summary
 
+from .conftest import set_instance_setting
 from .test_guest import _auth, _dogbone, _FakeBackend, _generate, _job, _signup, isolated  # noqa: F401 - fixture
 
 EXODUS_FIXTURE = os.path.join(os.path.dirname(__file__), "..", "image_export", "Dogbone_Output1.e")
@@ -182,7 +183,7 @@ def test_generate_and_run_without_body(client, isolated, monkeypatch):  # noqa: 
 
     monkeypatch.setattr(jobs, "submit_job", fake_submit)
     headers = _auth(_signup(client, "a@x.de"))
-    run = "/jobs?model_name=Dogbone&model_folder_name=Default"
+    run = "/jobs?model_name=Dogbone&model_folder_name=Default&solver=local"
     assert client.post(run, headers=headers).status_code == 404  # nothing generated yet
 
     r = client.post("/workspaces/Dogbone/Default/generate", headers=headers)
@@ -193,6 +194,12 @@ def test_generate_and_run_without_body(client, isolated, monkeypatch):  # noqa: 
     assert r.status_code == 200, r.text
     assert r.json()["run_id"] == "r-1"
     assert submitted == [("Dogbone", "Default", 1)]  # job.tasks from the saved ModelData
+
+    set_instance_setting("max_cores_per_job", 3)
+    config = client.get("/models/Dogbone/config").json()
+    for tasks, threads, code in ((2, 2, 400), (1, 3, 200), (1, 4, 400)):
+        config["job"].update(tasks=tasks, threads=threads)
+        assert client.post(run, json=config, headers=headers).status_code == code, (tasks, threads)
 
 
 def test_model_list_is_typed(client):

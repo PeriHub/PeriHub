@@ -160,3 +160,62 @@ def test_cluster_allowed_hosts_setting(client):
     assert client.put("/admin/settings", json=settings, headers=_auth(admin)).status_code == 200
     with base.SessionLocal() as db:
         assert allowed_cluster_hosts(db) == {"cara.dlr.de", "x"}
+
+
+def test_reset_returns_to_the_env_value(client):
+    admin = _auth(_signup(client, "a@x.de"))
+    settings = client.get("/admin/settings", headers=admin).json()
+    default = settings["max_cores_per_job"]
+    settings["max_cores_per_job"] = default + 3
+    assert "max_cores_per_job" in client.put("/admin/settings", json=settings, headers=admin).json()["overridden"]
+    reset = client.delete("/admin/settings/max_cores_per_job", headers=admin).json()
+    assert reset["max_cores_per_job"] == default and "max_cores_per_job" not in reset["overridden"]
+    assert client.delete("/admin/settings/nonsense", headers=admin).status_code == 404
+
+
+def test_entered_license(client, monkeypatch, tmp_path):
+    from backend.app.support import audit_log, license_client, solver_backend
+
+    answers = {"GOOD": {"valid": True, "features": ["additive"]}, "OLD": {"valid": False, "reason": "expired"}}
+    monkeypatch.setattr(license_client, "_ask_server", lambda key: answers.get(key))
+    monkeypatch.setattr(license_client, "license_server_url", "https://lic.example.com")
+    monkeypatch.setattr(license_client, "session_secret", "s" * 32)
+    monkeypatch.setattr(license_client, "license_key", "OLD")
+    monkeypatch.setattr(license_client, "license_cache_path", str(tmp_path / "cache.json"))
+    monkeypatch.setattr(audit_log, "audit_log_path", str(tmp_path / "audit.log"))
+    admin, member = _auth(_signup(client, "a@x.de")), _auth(_signup(client, "b@x.de"))
+
+    def put(key, headers=admin, secret=" SIGNING "):
+        body = {"license_key": key, "content_signing_secret": secret}
+        return client.put("/admin/license", json=body, headers=headers)
+
+    def headers_to_perilab():
+        return solver_backend.get_solver_backend("local").client()._headers
+
+    assert put("GOOD", member).status_code == 403
+    assert put("GOOD", secret="").status_code == 422 and put("GOOD\nX-Evil: 1").status_code == 422
+    assert "expired" in put("OLD").json()["detail"]
+    assert "can't be reached" in put("UNKNOWN").json()["detail"]
+    assert client.get("/admin/settings", headers=admin).json()["license"] == "env"
+    assert "X-License-Key" not in headers_to_perilab()
+
+    r = put("GOOD")
+    assert r.json()["license"] == "entered"
+    assert license_client.get_status().features == ["additive"]
+    assert headers_to_perilab()["X-License-Key"] == "GOOD"
+    assert headers_to_perilab()["X-Content-Signing-Secret"] == "SIGNING"
+    everywhere = r.text + (tmp_path / "audit.log").read_text() + (tmp_path / "cache.json").read_text()
+    from backend.app.db import base
+    from backend.app.support.admin_settings import get_setting
+
+    with base.SessionLocal() as db:
+        everywhere += get_setting(db, "license")
+    assert "GOOD" not in everywhere and "SIGNING" not in everywhere
+
+    monkeypatch.setattr(license_client, "session_secret", "t" * 32)  # changed: can't be read anymore
+    assert license_client.current_key() == "OLD"
+    monkeypatch.setattr(license_client, "session_secret", "s" * 32)
+
+    assert client.delete("/admin/settings/license", headers=admin).json()["license"] == "env"
+    assert license_client.get_status().features == []
+    assert "X-License-Key" not in headers_to_perilab()

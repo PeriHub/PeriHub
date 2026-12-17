@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Admin page: license key and signing secret, checked when saved and stored encrypted. They also apply to simulations on
+  the bundled PeriLab (3.1.1 or newer), no restart needed
+- Admin page: cores a simulation may use (`MAX_CORES_PER_JOB`), and a reset to the `.env` value for each setting
+- PeriHub runs on Windows and as a desktop app (`DEPLOYMENT_MODE=desktop`, one account without login)
+
+### Changed
+
+- Without a license key, PeriHub no longer contacts the license server
+
 ## [4.0.0] - 2026-12-16
 
 ### Added

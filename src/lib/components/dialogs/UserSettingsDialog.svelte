@@ -17,6 +17,7 @@
   import ApiKeysSection from './ApiKeysSection.svelte';
   import ClusterSection from './ClusterSection.svelte';
   import AccountSection from './AccountSection.svelte';
+  import SettingsTab from '$lib/components/admin/SettingsTab.svelte';
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -170,6 +171,10 @@
             >Log in</Button
           >
         </div>
+      {/if}
+
+      {#if publicConfig.desktop}
+        <SettingsTab />
       {/if}
 
       <!-- Usage & plan -->
