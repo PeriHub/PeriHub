@@ -2,7 +2,8 @@
      settings, pick the process and a material preset. Only shown while the open model has an additive setup. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { FileUp } from 'lucide-svelte';
+  import { FileUp, LoaderCircle } from 'lucide-svelte';
+  import { toast } from 'svelte-sonner';
   import { api } from '$lib/api/client';
   import { inspectToolpath, listLibraryItems } from '$lib/client';
   import type { Discretization, LibraryItemOut, Recommendation } from '$lib/client';
@@ -99,6 +100,8 @@
       busy = false;
       return;
     }
+    // In the corner until it is done: the G-code preview shows up long before PeriLab has read the program.
+    const progress = toast.loading(`Uploading ${file.name}…`);
     try {
       const { file: name } = modelStore.selectedModel;
       const folder = model.modelFolderName;
@@ -118,6 +121,7 @@
       forget();
       viewStore.viewId = 'model';
 
+      toast.loading('Reading the program: mesh and time step…', { id: progress });
       const result = await inspectToolpath({
         requestBody: { model_name: name, model_folder_name: folder, file_name: file.name }
       });
@@ -125,7 +129,9 @@
       applyRecommendation(modelStore.modelData, result.recommendation, currentPreset());
       viewStore.toolpath = (result.info.paths as typeof viewStore.toolpath) ?? null;
       bus.emit('getStatus' as never);
+      toast.success(`${file.name} is read`, { id: progress, description: hint });
     } catch (error) {
+      toast.dismiss(progress);
       notify.apiError(error);
     }
     busy = false;
@@ -175,12 +181,17 @@
       dragOver = false;
       uploadAndInspect(e.dataTransfer?.files[0]);
     }}
-    class="flex w-full flex-col items-center gap-1 rounded-md border-2 border-dashed px-3 py-4 text-center text-sm transition-colors {dragOver
+    class="flex w-full flex-col items-center gap-1 rounded-md border-2 border-dashed px-3 py-4 text-center text-sm transition-colors {dragOver ||
+    busy
       ? 'border-primary bg-primary/5'
       : 'border-input hover:bg-muted/50'}"
   >
-    <FileUp class="text-muted-foreground h-5 w-5" />
-    <span>
+    {#if busy}
+      <LoaderCircle class="text-primary h-5 w-5 animate-spin" />
+    {:else}
+      <FileUp class="text-muted-foreground h-5 w-5" />
+    {/if}
+    <span class={busy ? 'font-medium' : ''}>
       {busy
         ? 'Reading program…'
         : (model.meshFile ?? 'Drop a G-code / KUKA program or click to choose')}

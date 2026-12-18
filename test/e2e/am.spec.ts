@@ -72,8 +72,9 @@ async function mockUpload(page: Page) {
   await page.route(/\/api\/workspaces\/.*\/status/, (route) =>
     route.fulfill({ json: { created: true, meshfileExist: true } })
   );
-  await page.route('**/api/am/inspect', (route) =>
-    route.fulfill({
+  await page.route('**/api/am/inspect', async (route) => {
+    await inspectHeld;
+    await route.fulfill({
       json: {
         info: { layer_count: 2, paths: [] },
         recommendation: {
@@ -88,9 +89,12 @@ async function mockUpload(page: Page) {
           expected_nodes: 1234
         }
       }
-    })
-  );
+    });
+  });
 }
+
+let answerInspect = () => {};
+let inspectHeld = Promise.resolve();
 
 async function dropGcode(page: Page) {
   await page.goto('/am');
@@ -113,7 +117,18 @@ test('a dropped G-code file fills the recommended sampling and shows the preview
   page
 }) => {
   await mockUpload(page);
-  await dropGcode(page);
+  // PeriLab takes a while: until it answers, the corner says what is going on.
+  inspectHeld = new Promise((resolve) => (answerInspect = resolve));
+  await page.goto('/am');
+  await page.getByRole('button', { name: 'Start AM print model' }).click();
+  await page
+    .locator('input[type="file"][accept=".gcode,.src"]')
+    .setInputFiles('test/e2e/fixtures/small.gcode');
+  await expect(page.getByText('Reading the program: mesh and time step…')).toBeVisible();
+  answerInspect();
+  inspectHeld = Promise.resolve();
+  await expect(page.getByText('small.gcode is read')).toBeVisible();
+  await expect(page.getByText('Reading the program')).toHaveCount(0);
   await openSection(page, /^Discretization\b/);
   await expect(page.getByRole('spinbutton', { name: 'Sampling' })).toHaveValue('0.8');
   await expect(page.getByLabel('G-code preview of small.gcode')).toBeVisible();
