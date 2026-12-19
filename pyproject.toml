@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "perihub"
-version = "4.0.0"
+version = "4.0.1"
 description = "PeriHub"
 license = "LicenseRef-Sustainable-Use-1.0"
 authors = ["Jan-Timo Hesse"]

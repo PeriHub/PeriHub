@@ -1,4 +1,5 @@
 import { modelStore } from './model-store.svelte';
+import { defaultStore } from './default-store.svelte';
 import { parseLogProgress } from '$lib/utils/progress';
 import type { BondFilters } from '$lib/client';
 import { Vector3 } from 'three';
@@ -92,7 +93,7 @@ function loadSceneBackground() {
   } catch {
     // No storage (SSR, private mode) - use the default.
   }
-  return '#dde1e6';
+  return null;
 }
 
 class ViewStore {
@@ -134,10 +135,11 @@ class ViewStore {
   // Parsed live from the streamed log text - see parseLogProgress. null
   // until PeriLab's log contains at least one recognized progress line.
   logProgress = $derived(parseLogProgress(this.logOutput));
-  // Background of the 3D Model/Results scenes, remembered per browser.
-  #sceneBackground = $state(loadSceneBackground());
+  // Background of the 3D Model/Results scenes, remembered per browser once picked; until then it follows the theme
+  // (dark: --muted of app.css), so the scene doesn't glare in dark mode.
+  #sceneBackground = $state<string | null>(loadSceneBackground());
   get sceneBackground() {
-    return this.#sceneBackground;
+    return this.#sceneBackground ?? (defaultStore.darkMode ? '#24292d' : '#dde1e6');
   }
   set sceneBackground(color: string) {
     this.#sceneBackground = color;

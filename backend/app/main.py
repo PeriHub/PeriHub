@@ -129,7 +129,7 @@ _bearer = HTTPBearer(auto_error=False, description="Session token from POST /aut
 app = FastAPI(
     openapi_tags=tags_metadata,
     lifespan=lifespan,
-    version="4.0.0",
+    version="4.0.1",
     dependencies=[Security(_api_key), Security(_bearer)],
     # ModelData is both a request body and get_perihub_model_config's response; keep one schema instead of
     # -Input/-Output.

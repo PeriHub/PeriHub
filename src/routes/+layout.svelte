@@ -80,7 +80,10 @@
 <div class="flex flex-col {isFullScreenTool ? 'h-screen overflow-hidden' : 'min-h-screen'}">
   <Header />
   <main class="flex-1 {isFullScreenTool ? 'min-h-0 overflow-hidden' : ''}">
-    {@render children?.()}
+    <!-- The guard redirects only after a navigation: a page that needs the missing login isn't shown until then. -->
+    {#if authStore.authenticated || !authStore.ready || isPublicPath($page.url.pathname)}
+      {@render children?.()}
+    {/if}
   </main>
   {#if !isFullScreenTool}
     <Footer />

@@ -42,7 +42,7 @@
 </svelte:head>
 
 <div class="bg-background text-foreground">
-  <div class="mx-auto max-w-6xl px-6 pt-12 pb-20 sm:pt-16">
+  <div class="mx-auto max-w-[110rem] px-6 pt-12 pb-20 sm:pt-16">
     <header class="max-w-2xl">
       <h1 class="font-display text-3xl leading-none font-normal tracking-tight sm:text-4xl">
         Tools
@@ -74,7 +74,7 @@
         </ul>
       </nav>
 
-      <div>
+      <div class="max-w-5xl">
         {#each tools as t (t.id)}
           <section
             id={t.id}

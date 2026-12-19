@@ -4,6 +4,7 @@
 <script lang="ts">
   import { GCodePreview } from 'gcode-preview';
   import { api } from '$lib/api/client';
+  import { viewStore } from '$lib/stores/view-store.svelte';
 
   let {
     modelName,
@@ -20,6 +21,9 @@
 
   // No reactive reads: set the preview up once, tear it down on unmount.
   $effect(() => {
+    // gcode-preview's renderer has no antialias option, and its 1 px lines step without it. three.js gets the
+    // canvas' context through getContext, which returns this one, created first with antialiasing.
+    canvas.getContext('webgl2', { antialias: true });
     preview = new GCodePreview({ canvas, extrusionColor: 'hotpink' });
     const observer = new ResizeObserver(() => preview?.sceneManager.resize());
     observer.observe(canvas);
@@ -29,6 +33,14 @@
       preview?.dispose();
       preview = undefined;
     };
+  });
+
+  // The same background as the other 3D views (it follows dark mode).
+  $effect(() => {
+    const color = viewStore.sceneBackground;
+    if (!preview) return;
+    preview.sceneManager.backgroundColor = color;
+    preview.sceneManager.render();
   });
 
   $effect(() => {

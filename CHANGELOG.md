@@ -2,12 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [4.0.1] - 2026-12-19
 
 ### Fixed
 
-- AM focus: reading a dropped program shows in the corner until it is done, with the recommendation at the end
-- A simulation starts right away if the renewable energy share can't be fetched, instead of claiming "0%"
+- AM focus: you see when a dropped program is being read
+- Simulations start even when the renewable energy share is unavailable
+- Pages that need a login no longer show briefly before it
+- Tools and Publications line up with the other pages
+- G-code preview: smooth lines
+- Dark mode: 3D views have a dark background
 
 ## [4.0.0] - 2026-12-17
 
